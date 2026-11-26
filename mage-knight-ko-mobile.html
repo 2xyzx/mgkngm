@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>마법기사 원정</title>
+<style>
+:root{--bg:#f1ead9;--panel:#fffaf0;--ink:#29231b;--line:#cdbd9a;--acc:#8a3b12}
+body.night{--bg:#171a2b;--panel:#232840;--ink:#e9e6f5;--line:#454c73;--acc:#e2a95b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h2{font-size:15px;margin:0 0 6px}h3{font-size:14px;margin:10px 0 4px}small{opacity:.75}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:2px;min-height:38px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.35}button.main{background:var(--acc);color:var(--panel);font-weight:700}button.danger{border-color:#c0392b}button.ghost{font-size:12px}
+button.wide{display:block;width:100%;text-align:left;margin:4px 0}
+button.x{float:right;min-height:30px;padding:2px 10px}
+#top{display:flex;gap:4px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
+#stats{flex:1;display:flex;flex-wrap:wrap;gap:0 10px;font-size:13px}
+#mana{display:flex;flex-wrap:wrap;gap:2px 10px;padding:4px 8px;font-size:13px;border-bottom:1px solid var(--line)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #777;margin:0 2px;vertical-align:-1px}
+.die{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin:0 2px;background:var(--panel)}.die.used{opacity:.3;text-decoration:line-through}
+.chip{display:inline-block;background:var(--acc);color:var(--panel);border-radius:20px;padding:1px 10px;margin:2px;font-weight:700}
+#main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;overflow:auto;padding:8px;display:none;-webkit-overflow-scrolling:touch}
+#v-map{padding:0;overflow:hidden}
+body[data-tab=map] #v-map,body[data-tab=act] #side,body[data-tab=team] #own,body[data-tab=log] #v-log{display:block}
+#map{position:absolute;inset:0}#svg{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#zoom{position:absolute;right:6px;top:6px;display:flex;flex-direction:column}#zoom button{width:40px;height:40px;font-size:18px;padding:0}
+#pick{position:absolute;left:6px;right:6px;bottom:6px;max-height:70%;overflow:auto}#pick:not(:empty){background:var(--panel);border:2px solid var(--acc);border-radius:10px;padding:8px 10px}
+#tabs{display:flex;border-top:1px solid var(--line);background:var(--panel)}#tabs button{flex:1;margin:0;border:0;border-radius:0;border-bottom:3px solid transparent}#tabs button.on{border-bottom-color:var(--acc);font-weight:700}
+#dock{border-top:1px solid var(--line);background:var(--bg);position:relative}
+#pool{padding:3px 8px;min-height:26px}#pool button{min-height:30px;padding:2px 8px}
+#hand{display:flex;gap:6px;overflow-x:auto;padding:5px 8px}
+.card{flex:0 0 92px;height:104px;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:left;border-top:6px solid #888;margin:0;padding:3px 6px;font-size:11px;line-height:1.3;overflow:hidden}
+.card strong{font-size:12.5px}.card em{display:block;font-style:normal;margin-top:2px}.card em.st{border-top:1px dashed var(--line);font-weight:700}
+.cr{border-top-color:#d9534f}.cb{border-top-color:#4a90d9}.cw{border-top-color:#bbb}.cg{border-top-color:#58a95b}.cx{opacity:.7;background:#7a1f1f33}
+.card.sel{outline:3px solid var(--acc);outline-offset:-3px}
+#detail{position:absolute;left:0;right:0;bottom:100%;max-height:48vh;overflow:auto;z-index:4}#detail:not(:empty){background:var(--panel);border-top:3px solid var(--acc);padding:8px 10px;box-shadow:0 -6px 18px #0005}
+#actions{display:flex;padding:2px 6px 6px}#actions button{flex:1;padding:4px;font-size:13px}#actions button.main{flex:1.4}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.row{margin:4px 0}.lbl{display:inline-block;min-width:66px;font-weight:700}
+.offer{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:5px 0}
+.hex polygon{stroke:#4b4030;stroke-width:1}.hex text,.fog text,.hero text{text-anchor:middle;pointer-events:none;fill:#151008}
+.hex .ter{font-size:10px}.hex .ico{font-size:19px}.hex .nm{font-size:9px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2.5px}.hex .cnt{font-size:11px;fill:#fff}
+.hex.can polygon{stroke:#fff;stroke-width:4}.hex.foe polygon{stroke:#c0392b;stroke-width:3.5}.hex.picked polygon{stroke:#7b2cbf;stroke-width:5}
+.fog polygon{fill:#8883;stroke:#8886;stroke-dasharray:4}.fog.far{opacity:.45}.fog text{font-size:12px;font-weight:700;fill:var(--ink)}.fog.can polygon{stroke:var(--acc);stroke-width:2}
+.hero circle{fill:#5b2c83;stroke:#fff;stroke-width:2.5}.hero{pointer-events:none}.hero text{fill:#fff;font-size:12px;font-weight:700}
+.combat{border:2px solid #c0392b}.phases span{display:inline-block;margin-right:8px;opacity:.45;font-size:12px}.phases span.on{opacity:1;font-weight:700;color:var(--acc)}
+.enemy{border-top:1px solid var(--line);padding:8px 0}.enemy.dead{opacity:.4;text-decoration:line-through}.enemy input{width:22px;height:22px;vertical-align:-5px}.enemy label{display:block}
+#log{margin:0;padding-left:18px;font-size:13px}
+#modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:12px;z-index:9}#modal[hidden]{display:none}
+#modalBody{background:var(--panel);border-radius:14px;padding:14px;max-width:480px;width:100%;max-height:92dvh;overflow:auto}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(640px,94vw);max-height:86dvh;padding:14px}
+/* 넓은 화면: 지도 옆에 행동 패널 */
+@media(min-width:900px){
+ #main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr)}.view{position:relative;inset:auto;min-height:0}
+ #v-map{display:block!important;grid-row:1;grid-column:1}#side,#own,#v-log{grid-row:1;grid-column:2}
+ body[data-tab=map] #side{display:block}#t-map{display:none}
+ .card{flex-basis:116px;height:112px;font-size:12px}#actions{justify-content:flex-end}#actions button{flex:0 0 150px}
+}
+/* 가로 모드의 낮은 화면 */
+@media(max-height:520px){.card{height:70px}.card em.st{display:none}#actions button,#tabs button{min-height:30px}#mana,#top{padding-top:1px;padding-bottom:1px}}
+</style></head><body data-tab="map">
+<div id="app">
+<div id="top"><div id="stats"></div><button onclick="showHelp()" aria-label="게임 방법">📖</button><button onclick="menu()" aria-label="메뉴">☰</button></div>
+<div id="mana"></div>
+<div id="main">
+ <div class="view" id="v-map"><div id="map"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div><div id="zoom"><button onclick="zoom(.8)">＋</button><button onclick="zoom(1.25)">－</button><button onclick="recenter()">◎</button></div><div id="pick"></div></div>
+ <div class="view" id="side"></div>
+ <div class="view" id="own"></div>
+ <div class="view" id="v-log"><section><h2>기록</h2><ul id="log"></ul></section></div>
+</div>
+<div id="tabs"><button id="t-map" onclick="setTab('map')">🗺️ 지도</button><button id="t-act" onclick="setTab('act')">⚔️ 행동</button><button id="t-team" onclick="setTab('team')">👥 부대</button><button id="t-log" onclick="setTab('log')">📜 기록</button></div>
+<div id="dock"><div id="detail"></div><div id="pool"></div><div id="hand"></div><div id="actions"></div></div>
+</div>
+<div id="modal" hidden><div id="modalBody"></div></div>
+<dialog id="help">
+<h2>목표</h2><p><b>첫 번째 정찰</b>(4라운드): 지도를 탐험해 제국 도시를 발견하면 한 턴 더 하고 승리합니다.<br><b>첫 번째 정복</b>(5라운드): 레벨 5 도시의 수비대를 모두 물리치면 승리합니다.</p>
+<h2>한 턴</h2><p>① 손패 카드를 탭해 이동 점수를 만들기 → ② 지도에서 칸을 탭하고 [이동] → ③ 행동 1번(전투·교류·탐사) → ④ 턴 종료. 남은 점수와 마나 토큰은 사라집니다.</p>
+<h2>지도 조작</h2><p>끌어서 이동, 두 손가락이나 ＋/－로 확대, ◎로 내 위치. 흰 테두리는 이동 가능, 빨간 테두리는 도전 가능한 적입니다. 지도 가장자리에서 점선 영역을 탭하면 탐험할 수 있습니다.</p>
+<h2>카드와 마나</h2><p>카드는 기본, 같은 색 마나를 쓰는 강화, 눕히기(이동·영향력·공격·방어 1)로 씁니다. 주문은 기본에도 색 마나가 필요하고, 강화는 검정 마나가 더 필요합니다. 원천 주사위는 턴당 1개, 수정은 색별 3개까지. 황금은 낮에, 검정은 밤(또는 던전·무덤 전투)에 씁니다.</p>
+<h2>라운드와 가상 상대</h2><p>라운드 시작에 전술을 고릅니다. 내 턴이 끝날 때마다 가상 상대가 카드를 넘깁니다(위쪽 ⏳ 숫자). 다 떨어지면 라운드 종료를 선언하고, 나는 마지막 한 턴을 합니다. 내 덱이 먼저 비면 직접 라운드를 끝낼 수도 있습니다.</p>
+<h2>전투</h2><p>원거리·공성 → 방어 → 피해 배정 → 근접 공격. 공격 합이 방어력 이상이면 격파합니다. 방어는 필요 수치를 한 번에 채워야 합니다. 화염 공격은 냉기 방어, 냉기 공격은 화염 방어가 온전히 통하고 나머지는 절반이며, 냉화 공격은 모든 방어가 절반입니다. 저항이 있는 적에게 해당 속성 공격은 절반입니다. 상처는 피해 ÷ 영웅 방어력(올림)이고, 한 전투에서 손패 한도만큼 받으면 기절합니다. 거점의 요새화 적은 이중 요새라 첫 단계에 공격할 수 없습니다.</p>
+<h2>휴식</h2><p>이동·행동 대신 상처가 아닌 카드 1장과 손의 상처 전부를 버립니다. 상처뿐이면 1장만 버립니다.</p>
+<h2>데이터 출처와 원작과의 차이</h2>
+<p><b>제공한 TTS 세이브에서 가져온 것(기본판):</b> 지형 타일 19장의 지형·거점 배치, 적 토큰의 능력치와 수량, 유닛의 비용·레벨·방어력·고용 장소·저항, 시작 덱 구성, 평판표, 시나리오의 라운드·타일 수, 레벨 5 도시 수비대. 적·유닛 이름의 번역은 새로 붙였습니다.</p>
+<p><b>세이브에서 확인할 수 없어 기억을 바탕으로 한 것(원작 카드와 다를 수 있음):</b> 시작 행동 카드 효과, 전술 카드 효과, 유닛 능력.</p>
+<p><b>새로 만든 임시 데이터:</b> 고급 행동, 주문, 영웅 기술.</p>
+<p><b>미구현·단순화:</b> 유물(명성과 수정으로 대체), 수도원 방화, 점령한 도시의 색깔별 전용 거래, 일부 유닛 특수 능력, 대결·협동, 확장팩. 가상 상대, 던전·무덤 보상, 점수 계산은 단순화했습니다.</p>
+<form method="dialog"><button class="main">닫기</button></form>
+</dialog>
+<script>
+'use strict';
+/* 지형·적·유닛 수치: 사용자가 제공한 TTS 세이브의 게임 데이터(기본판)에서 추출 */
+const TILES={"c1":[["forest","forest","plains","plains","plains","lake","forest"],["glade","","","","village","","rampaging"]],"c2":[["hills","plains","hills","plains","plains","forest","hills"],["","","mine green","","village","glade","rampaging"]],"c3":[["forest","plains","plains","hills","hills","hills","plains"],["","","village","mine white","","keep",""]],"c4":[["desert","hills","plains","plains","mountain","desert","desert"],["mage tower","rampaging","","village","","",""]],"c5":[["lake","forest","forest","hills","plains","plains","forest"],["","glade","","mine blue","rampaging","monastery",""]],"c6":[["hills","hills","hills","forest","plains","forest","mountain"],["mine red","monster den","","rampaging","","",""]],"c7":[["swamp","plains","plains","plains","forest","forest","lake"],["","monastery","","dungeon","glade","rampaging",""]],"c8":[["swamp","forest","swamp","swamp","plains","forest","forest"],["rampaging","","","village","","ruin","glade"]],"c9":[["mountain","plains","wasteland","plains","wasteland","mountain","wasteland"],["","","mage tower","","keep","","dungeon"]],"c10":[["mountain","hills","hills","hills","plains","forest","hills"],["","","keep","ruin","","","monster den"]],"c11":[["plains","plains","lake","hills","lake","lake","hills"],["mage tower","ruin","","rampaging","","",""]],"k1":[["desert","hills","hills","desert","desert","desert","mountain"],["monastery","spawning grounds","","","","tomb",""]],"k2":[["lake","forest","swamp","swamp","hills","swamp","lake"],["","","mage tower","draconum","mine green","ruin",""]],"k3":[["wasteland","wasteland","hills","wasteland","hills","wasteland","mountain"],["","tomb","mine white","","mage tower","ruin",""]],"k4":[["mountain","wasteland","wasteland","wasteland","wasteland","hills","hills"],["draconum","","ruin","","keep","","mine blue"]],"k5":[["swamp","lake","forest","swamp","swamp","swamp","forest"],["city green","","rampaging","","rampaging","village","glade"]],"k6":[["plains","mountain","hills","lake","lake","plains","forest"],["city blue","draconum","","","","monastery",""]],"k7":[["plains","wasteland","lake","lake","forest","plains","wasteland"],["city white","keep","","draconum","","","spawning grounds"]],"k8":[["desert","wasteland","wasteland","desert","desert","hills","desert"],["city red","draconum","","draconum","","mine red","ruin"]]};
+const FOES={"green":[{"name":"굴착 오크","a":3,"el":"phys","d":3,"f":2,"tags":["fort"],"n":2},{"name":"저주받은 마녀","a":3,"el":"phys","d":5,"f":3,"tags":["poison"],"n":2},{"name":"철갑 오크","a":4,"el":"phys","d":3,"f":4,"tags":["brutal","physRes"],"n":2},{"name":"배회자","a":4,"el":"phys","d":3,"f":2,"tags":[],"n":2},{"name":"늑대 기수","a":3,"el":"phys","d":4,"f":3,"tags":["swift"],"n":2},{"name":"오크 소환사","a":0,"el":"phys","d":4,"f":4,"tags":["summon"],"n":2}],"red":[{"name":"늪 드래코넘","a":5,"el":"phys","d":9,"f":7,"tags":["swift","poison"],"n":2},{"name":"고위 드래코넘","a":6,"el":"cold","d":9,"f":9,"tags":["brutal","fireRes","iceRes"],"n":2},{"name":"얼음 드래코넘","a":6,"el":"ice","d":7,"f":8,"tags":["paralyze","physRes","iceRes"],"n":2},{"name":"화염 드래코넘","a":9,"el":"fire","d":7,"f":8,"tags":["physRes","fireRes"],"n":2}],"tan":[{"name":"가고일","a":5,"el":"phys","d":4,"f":4,"tags":["physRes"],"n":2},{"name":"지하 벌레","a":6,"el":"phys","d":6,"f":5,"tags":["fort"],"n":2},{"name":"늑대인간","a":7,"el":"phys","d":5,"f":5,"tags":["swift"],"n":2},{"name":"미노타우로스","a":5,"el":"phys","d":5,"f":4,"tags":["brutal"],"n":2},{"name":"메두사","a":6,"el":"phys","d":4,"f":5,"tags":["paralyze"],"n":2}],"gray":[{"name":"검병","a":6,"el":"phys","d":5,"f":4,"tags":[],"n":2},{"name":"골렘","a":2,"el":"phys","d":5,"f":4,"tags":["physRes"],"n":2},{"name":"석궁병","a":4,"el":"phys","d":4,"f":3,"tags":["swift"],"n":3},{"name":"경비병","a":3,"el":"phys","d":7,"f":3,"tags":["fort"],"n":3}],"purple":[{"name":"얼음 골렘","a":2,"el":"ice","d":4,"f":5,"tags":["paralyze","physRes","iceRes"],"n":1},{"name":"화염 골렘","a":3,"el":"fire","d":4,"f":5,"tags":["brutal","physRes","fireRes"],"n":1},{"name":"수도승","a":5,"el":"phys","d":5,"f":4,"tags":["poison"],"n":2},{"name":"얼음 마법사","a":5,"el":"ice","d":6,"f":5,"tags":["iceRes"],"n":2},{"name":"환영술사","a":0,"el":"phys","d":3,"f":4,"tags":["physRes","summon"],"n":2},{"name":"화염 마법사","a":6,"el":"fire","d":5,"f":5,"tags":["fireRes"],"n":2}],"white":[{"name":"알템 경비대","a":5,"el":"phys","d":7,"f":8,"tags":["fort","physRes","fireRes","iceRes"],"n":2},{"name":"알템 마법사","a":4,"el":"cold","d":8,"f":8,"tags":["brutal","poison","physRes"],"n":2},{"name":"빙결병","a":3,"el":"ice","d":7,"f":7,"tags":["swift","paralyze","fireRes"],"n":3},{"name":"포병","a":6,"el":"fire","d":6,"f":7,"tags":["brutal","iceRes"],"n":3}]};
+const RUINS=[{"fame":7,"req":"3 Blue Mana","mon":null,"reward":null},{"fame":7,"req":"3 Red Mana","mon":null,"reward":null},{"fame":7,"req":"3 White Mana","mon":null,"reward":null},{"fame":7,"req":"3 Green Mana","mon":null,"reward":null},{"fame":10,"req":"1 Green, 1 Blue, 1 White and 1 Red Mana","mon":null,"reward":null},{"fame":0,"req":null,"mon":["gray","tan"],"reward":"1 Artifact"},{"fame":0,"req":null,"mon":["green","tan"],"reward":"1 Artifact"},{"fame":0,"req":null,"mon":["tan","purple"],"reward":"1 Spell and 1 Basic crystals of each colour"},{"fame":0,"req":null,"mon":["gray","white"],"reward":"1 Artifact and 1 Spell"},{"fame":0,"req":null,"mon":["gray","purple"],"reward":"1 Unit (Regular or Elite)"},{"fame":0,"req":null,"mon":["tan","red"],"reward":"2 Artifacts"},{"fame":0,"req":null,"mon":["green","green"],"reward":"1 Basic crystals of each colour"},{"fame":0,"req":null,"mon":["purple","purple"],"reward":"1 Spell and 1 Advanced Action"},{"fame":0,"req":null,"mon":["green","red"],"reward":"1 Artifact and 1 Advanced Action"},{"fame":0,"req":null,"mon":["green","green","green"],"reward":"1 Unit (Regular or Elite)"}];
+const UNITDATA={"Peasants":{"name":"농민","cost":4,"lv":1,"armor":3,"elite":false,"n":3,"sites":["village"],"res":[]},"Savage Monks":{"name":"야성 수도승","cost":7,"lv":2,"armor":4,"elite":false,"n":1,"sites":["monastery"],"res":[]},"Utem Swordsmen":{"name":"우템 검사","cost":6,"lv":2,"armor":4,"elite":false,"n":2,"sites":["keep"],"res":[]},"Herbalist":{"name":"약초사","cost":3,"lv":1,"armor":2,"elite":false,"n":2,"sites":["village","monastery"],"res":[]},"Utem Crossbowmen":{"name":"우템 석궁병","cost":6,"lv":2,"armor":4,"elite":false,"n":2,"sites":["village","keep"],"res":[]},"Guardian Golems":{"name":"수호 골렘","cost":7,"lv":2,"armor":3,"elite":false,"n":2,"sites":["tower","keep"],"res":["phys"]},"Red Cape Monks":{"name":"붉은 망토 수도승","cost":7,"lv":2,"armor":4,"elite":false,"n":1,"sites":["monastery"],"res":[]},"Northern Monks":{"name":"북방 수도승","cost":7,"lv":2,"armor":4,"elite":false,"n":1,"sites":["monastery"],"res":[]},"Illusionists":{"name":"환영술사","cost":7,"lv":2,"armor":2,"elite":false,"n":2,"sites":["tower","monastery"],"res":["phys"]},"Foresters":{"name":"산림지기","cost":5,"lv":1,"armor":4,"elite":false,"n":2,"sites":["village"],"res":[]},"Utem Guardsmen":{"name":"우템 경비병","cost":5,"lv":2,"armor":5,"elite":false,"n":2,"sites":["village","keep"],"res":[]},"Fire mages":{"name":"화염 마법사단","cost":9,"lv":3,"armor":4,"elite":true,"n":2,"sites":["tower","monastery"],"res":["fire"]},"Catapults":{"name":"투석기","cost":9,"lv":3,"armor":4,"elite":true,"n":3,"sites":["keep","city"],"res":[]},"Amotep Gunners":{"name":"아모텝 포수","cost":8,"lv":3,"armor":6,"elite":true,"n":2,"sites":["keep","city"],"res":[]},"Fire Golems":{"name":"화염 골렘 부대","cost":8,"lv":3,"armor":4,"elite":true,"n":2,"sites":["keep","tower"],"res":["phys","fire"]},"Ice mages":{"name":"얼음 마법사단","cost":9,"lv":3,"armor":4,"elite":true,"n":2,"sites":["tower","monastery"],"res":["ice"]},"Ice Golems":{"name":"얼음 골렘 부대","cost":8,"lv":3,"armor":4,"elite":true,"n":2,"sites":["keep","tower"],"res":["phys","ice"]},"Amotep Freezers":{"name":"아모텝 빙결병","cost":8,"lv":3,"armor":6,"elite":true,"n":2,"sites":["keep","city"],"res":[]},"Altem Mages":{"name":"알템 마법사단","cost":12,"lv":4,"armor":5,"elite":true,"n":2,"sites":["keep","city"],"res":["fire","ice"]},"Altem Guardians":{"name":"알템 수호대","cost":11,"lv":4,"armor":7,"elite":true,"n":3,"sites":["city"],"res":[]}};
+/* ===== 데이터 ===== */
+const COL={r:'빨강',b:'파랑',w:'하양',g:'초록',y:'황금',k:'검정'};
+const HEX={r:'#d9534f',b:'#4a90d9',w:'#e8e8e8',g:'#58a95b',y:'#e5b93c',k:'#222'};
+const BASIC=['r','b','w','g'];
+const TYPE={sp:'',move:'이동',inf:'영향력',atk:'공격',fatk:'화염 공격',iatk:'냉기 공격',rng:'원거리',srg:'공성',blk:'방어',fblk:'화염 방어',iblk:'냉기 방어',heal:'치유',draw:'카드 뽑기',token:'마나 토큰',crystal:'수정',rep:'평판'};
+const O=(o)=>o; // 효과 묶음
+const CARDS={};
+function card(id,name,color,basic,strong,kind){CARDS[id]={id,name,color,basic,strong,kind:kind||'basic'};}
+// 시작 덱 (16장 구성은 TTS 세이브의 영웅 덱과 동일)
+card('march','행군','g',[{move:2}],[{move:4}]);
+card('stamina','체력','b',[{move:2}],[{move:4}]);
+card('swift','신속','w',[{move:2}],[{rng:3}]);
+card('rage','분노','r',[{atk:2},{blk:2}],[{atk:4}]);
+card('determ','결의','b',[{atk:2},{blk:2}],[{blk:5}]);
+card('tranq','평온','g',[{heal:1},{draw:1}],[{heal:2},{draw:2}]);
+card('promise','약속','w',[{inf:2}],[{inf:4}]);
+card('threat','위협','r',[{inf:2}],[{inf:5,rep:-1}]);
+card('crystal','결정화','b',BASIC.map(c=>({sp:'cpay',c})),BASIC.map(c=>({sp:'cany',c})));
+card('draw','마나 추출','w',[{sp:'xdie'}],['r','b','w','g','k'].map(c=>({sp:'mdraw',c})));
+card('conc','집중','g',['b','w','r'].map(c=>({sp:'tok',c})),[{sp:'boost'}]);
+card('improv','임기응변','r',['move','inf','atk','blk'].map(k=>({[k]:3,sp:'discard'})),['move','inf','atk','blk'].map(k=>({[k]:5,sp:'discard'})));
+const START=['march','march','stamina','stamina','swift','swift','rage','rage','determ','tranq','promise','threat','crystal','draw','conc','improv'];
+// 고급 행동
+card('a_charge','철벽 돌진','r',[{atk:3}],[{atk:6},{blk:5}],'adv');
+card('a_frost','서리 방패','b',[{iblk:3}],[{iblk:7},{iatk:5}],'adv');
+card('a_flame','화염 막','r',[{fblk:3}],[{fblk:7},{fatk:5}],'adv');
+card('a_march','강행군','g',[{move:3}],[{move:6}],'adv');
+card('a_orator','명연설','w',[{inf:3}],[{inf:6,rep:1}],'adv');
+card('a_bow','장궁 일제사','w',[{rng:3}],[{rng:6},{srg:4}],'adv');
+card('a_renew','새살','g',[{heal:2}],[{heal:3,draw:1}],'adv');
+card('a_stone','결정 세공','b',[{crystal:1}],[{crystal:3}],'adv');
+card('a_swift','기습','g',[{move:2},{atk:3}],[{move:4},{atk:5}],'adv');
+// 주문
+card('s_fire','불꽃 창','r',[{rng:5}],[{srg:8}],'spell');
+card('s_ice','얼음 감옥','b',[{iatk:5},{iblk:5}],[{iatk:9},{iblk:9}],'spell');
+card('s_gate','공간 도약','w',[{move:5}],[{move:9}],'spell');
+card('s_life','생명의 샘','g',[{heal:3}],[{heal:6,draw:2}],'spell');
+card('s_quake','대지 파쇄','g',[{srg:4}],[{srg:8}],'spell');
+card('s_mind','군중 현혹','w',[{inf:5}],[{inf:10}],'spell');
+card('wound','상처',null,[],[],'wound');
+
+const UAB={
+ 'Peasants':[{atk:2},{blk:2},{inf:2},{move:2}],
+ 'Foresters':[{move:2},{blk:3}],
+ 'Herbalist':[{heal:2},{token:1,need:'g'}],
+ 'Utem Guardsmen':[{atk:2},{blk:4}],
+ 'Utem Swordsmen':[{atk:3},{blk:3}],
+ 'Utem Crossbowmen':[{atk:3},{blk:3},{rng:2}],
+ 'Guardian Golems':[{atk:2},{blk:2},{fblk:4,need:'r'},{iblk:4,need:'b'}],
+ 'Savage Monks':[{atk:3},{blk:3},{srg:4,need:'g'}],
+ 'Red Cape Monks':[{atk:3},{blk:3},{fatk:4,need:'r'},{fblk:4,need:'r'}],
+ 'Northern Monks':[{atk:3},{blk:3},{iatk:4,need:'b'},{iblk:4,need:'b'}],
+ 'Illusionists':[{inf:4},{crystal:1,need:'g'}],
+ 'Fire mages':[{rng:3},{fatk:6,need:'r'},{fblk:6,need:'r'}],
+ 'Ice mages':[{rng:3},{iatk:6,need:'b'},{iblk:6,need:'b'}],
+ 'Fire Golems':[{atk:3},{blk:3},{fatk:6,need:'r'}],
+ 'Ice Golems':[{atk:3},{blk:3},{iatk:6,need:'b'}],
+ 'Catapults':[{srg:3},{srg:5,need:'r'}],
+ 'Amotep Gunners':[{atk:5},{blk:5},{rng:6,need:'r'}],
+ 'Amotep Freezers':[{atk:5},{blk:5},{iatk:6,need:'b'}],
+ 'Altem Mages':[{token:2},{atk:5},{blk:5},{srg:5,need:'w'}],
+ 'Altem Guardians':[{atk:5},{blk:8},{rng:4,need:'g'}]
+};
+const UNITS={};for(const k in UNITDATA)UNITS[k]=Object.assign({ab:UAB[k]},UNITDATA[k]);
+const SKILLS={
+ k_move:{name:'길잡이',per:'turn',ab:[{move:1}]},
+ k_talk:{name:'사교술',per:'turn',ab:[{inf:2}],round:true},
+ k_blade:{name:'검의 달인',per:'round',ab:[{atk:3},{blk:3}]},
+ k_eye:{name:'매의 눈',per:'round',ab:[{rng:3},{srg:2}]},
+ k_mana:{name:'마나 감응',per:'round',ab:[{token:1}]},
+ k_heal:{name:'재생력',per:'round',ab:[{heal:2}]}
+};
+function drawFoe(type){const list=FOES[type];let n=rnd(list.reduce((a,e)=>a+e.n,0));const e=list.find(e=>(n-=e.n)<0);return {name:e.name,a:e.a,d:e.d,f:e.f,el:e.el,tags:e.tags.slice(),type};}
+const TAGS={swift:'신속(방어 2배 필요)',brutal:'잔혹(피해 2배)',poison:'맹독(상처 추가)',paralyze:'마비',fort:'요새화',physRes:'물리 저항',fireRes:'화염 저항',iceRes:'냉기 저항',summon:'소환'};
+const ELN={phys:'물리',fire:'화염',ice:'냉기',cold:'냉화'};
+const PILE={green:'약탈 오크',red:'드래코넘',tan:'던전 괴물',gray:'성채 수비대',purple:'마법탑 수비대',white:'도시 수비대'};
+const TER={plains:{n:'평원',i:'',c:'#b9cf7a',d:2,t:2},hills:{n:'언덕',i:'⌒',c:'#c9a66b',d:3,t:3},forest:{n:'숲',i:'♣',c:'#5e8f58',d:3,t:5},wasteland:{n:'황무지',i:'∴',c:'#a58d7c',d:4,t:4},desert:{n:'사막',i:'≈',c:'#e6d08f',d:5,t:3},swamp:{n:'늪',i:'〰',c:'#6f8f86',d:5,t:5},mountain:{n:'산(통과 불가)',i:'▲',c:'#77767c',d:99,t:99},lake:{n:'호수(통과 불가)',i:'',c:'#5b86b5',d:99,t:99},ocean:{n:'바다(통과 불가)',i:'',c:'#345f8c',d:99,t:99}};
+const SITE={portal:{n:'차원문',i:'🌀'},village:{n:'마을',i:'🏠'},monastery:{n:'수도원',i:'⛪'},keep:{n:'성채',i:'🏰'},tower:{n:'마법탑',i:'🗼'},mine:{n:'수정 광산',i:'💎'},glade:{n:'치유의 숲터',i:'🌿'},ruin:{n:'고대 유적',i:'🏛️'},city:{n:'제국 도시',i:'🏯'},den:{n:'괴물 소굴',i:'🕳️'},spawn:{n:'산란지',i:'🥚'},dungeon:{n:'던전',i:'⛓️'},tomb:{n:'무덤',i:'⚰️'}};
+const FAME=[0,3,8,15,24,35,48,63,80,99];
+const REPMOD=[null,-5,-3,-2,-1,-1,0,0,0,1,1,2,2,3,5];
+const SCEN={recon:{name:'첫 번째 정찰 (입문)',rounds:4,country:8,core:2,goal:'제국 도시를 발견하세요. 발견한 턴 다음에 한 턴이 더 주어집니다.'},conquest:{name:'첫 번째 정복 (도전)',rounds:5,country:7,core:2,goal:'레벨 5 제국 도시를 정복하세요.'}};
+const CITY={red:{n:'붉은 도시',g:['white','purple','tan'],t:'물리 공격 수비대는 잔혹'},green:{n:'녹색 도시',g:['white','tan','tan'],t:'물리 공격 수비대는 맹독'},blue:{n:'푸른 도시',g:['white','purple','purple'],t:'화염·냉기 공격 +2, 냉화 공격 +1'},white:{n:'하얀 도시',g:['white','white','gray'],t:'모든 수비대 방어력 +1'}};
+const TACTICS={
+ d1:['이른 새','1인용에서는 효과 없음'],d2:['다시 생각','즉시: 손패를 3장까지 버리고, 버린 더미를 덱에 섞은 뒤 같은 수만큼 뽑기'],d3:['마나 강탈','원천의 기본색 주사위 하나를 가져와 이번 라운드 중 한 번 사용'],d4:['계획','턴 종료 시 손패가 2장 이상이면 1장 더 뽑기'],d5:['좋은 출발','즉시: 카드 2장 뽑기'],d6:['적절한 순간','라운드당 한 번, 가상 상대의 차례를 건너뛰기'],
+ n1:['황혼부터','1인용에서는 효과 없음'],n2:['긴 밤','라운드당 한 번, 덱이 비면 버린 카드 중 무작위 3장을 덱으로'],n3:['마나 탐색','턴마다 한 번, 원천 주사위를 쓰기 전에 2개까지 다시 굴리기'],n4:['한밤의 명상','라운드당 한 번, 턴 시작 시 손패 최대 5장을 덱에 섞고 같은 수만큼 뽑기'],n5:['준비','즉시: 덱에서 원하는 카드 1장을 손패로'],n6:['비축된 힘','턴 시작 시 덱 맨 위 카드를 비축하거나, 비축한 카드를 모두 가져오기']};
+
+/* ===== 상태 ===== */
+let S=null, hist=[], sel=null, targets=[];
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+const armor=()=>[2,2,3,3,3,3,4,4,4,4][S.level-1];
+const handLimit=()=>S.level>=9?7:S.level>=5?6:5;
+const slots=()=>Math.ceil(S.level/2);
+const isDay=()=>S.round%2===1;
+const dayMana=()=>isDay()&&!(S.combat&&S.combat.dark);
+const key=(q,r)=>q+','+r;
+const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const adj=(a,b)=>DIRS.some(d=>a.q+d[0]===b.q&&a.r+d[1]===b.r);
+const nbrs=(q,r)=>DIRS.map(d=>S.map[key(q+d[0],r+d[1])]).filter(Boolean);
+const TDIR=[[2,1],[-1,3],[-3,2],[-2,-1],[1,-3],[3,-2]];
+// 타일 데이터 순서: 중앙, 0°(서), 60°(남서), 120°(남동), 180°(동), 240°(북동), 300°(북서)
+const TPOS=[[0,0],[-1,0],[-1,1],[0,1],[1,0],[1,-1],[0,-1]];
+function log(m){S.log.unshift(m);if(S.log.length>80)S.log.pop();}
+function emptyPool(){return {move:0,inf:0,atk:0,fatk:0,iatk:0,rng:0,srg:0,blk:0,fblk:0,iblk:0,heal:0};}
+function offer(kind,n){return shuffle(Object.keys(CARDS).filter(k=>CARDS[k].kind===kind)).slice(0,n);}
+function unitStack(elite){const a=[];for(const k in UNITS)if(UNITS[k].elite===elite)for(let i=0;i<UNITS[k].n;i++)a.push(k);return shuffle(a);}
+function dealUnits(){
+ const old=S.unitOffer||[];old.forEach(id=>(UNITS[id].elite?S.eliteStack:S.regStack).unshift(id));S.unitOffer=[];
+ for(let i=0;i<3;i++){const elite=S.coreSeen&&i%2===0;const st=elite?S.eliteStack:S.regStack;if(st.length)S.unitOffer.push(st.pop());}
+}
+
+function newGame(scen){
+ scen=SCEN[scen]?scen:'recon';const sc=SCEN[scen];
+ const range=n=>Array.from({length:n},(_,i)=>i+1);
+ let country=scen==='recon'?range(sc.country).map(n=>'c'+n):shuffle(range(11)).slice(0,sc.country).map(n=>'c'+n);
+ if(scen==='recon')country=country.slice(0,2).concat(shuffle(country.slice(2)));
+ const cityTile='k'+(5+rnd(4));
+ const core=shuffle(shuffle([1,2,3,4]).slice(0,sc.core).map(n=>'k'+n).concat(cityTile));
+ S={v:2,scen,round:1,q:0,r:0,fame:0,rep:0,level:1,deck:shuffle(START.slice()),hand:[],discard:[],play:[],units:[],skills:[],crystals:{r:0,b:0,w:0,g:0},tokens:[],dice:[],used:[],dieLimit:1,boost:0,pool:emptyPool(),map:{},tiles:[],stack:country.concat(core),coreSeen:false,cityFound:false,reconLeft:0,combat:null,moved:false,acted:false,interacted:false,didSomething:false,pending:[],rewards:[],log:[],over:null,advOffer:offer('adv',3),spellOffer:offer('spell',3),unitOffer:[],regStack:unitStack(false),eliteStack:unitStack(true),levelRewards:0,
+  tactic:null,tstate:{},choosing:true,dummy:null,lastTurn:false,turn:1};
+ S.dummy={base:shuffle(BASIC.flatMap(c=>[c,c,c,c])),deck:[],crystals:{r:0,b:0,w:0,g:0},done:false};
+ for(let i=0;i<3;i++)S.dummy.crystals[pick(BASIC)]++;
+ S.dummy.deck=shuffle(S.dummy.base.slice());
+ addTile(0,0,'start');addTile(3,-2);addTile(1,-3);
+ dealUnits();
+ if(scen==='recon'&&!S.unitOffer.some(u=>UNITS[u].sites.includes('village'))){const i=S.regStack.findIndex(u=>UNITS[u].sites.includes('village'));if(i>=0){S.regStack.push(S.unitOffer[0]);S.unitOffer[0]=S.regStack.splice(i,1)[0];}}
+ rollSource();draw(handLimit());hist=[];sel=null;targets=[];
+ log('원정 시작 — '+sc.name+': '+sc.goal);
+}
+const START_TILE=[['plains','ocean','ocean','ocean','plains','forest','plains'],['portal','','','','','','']];
+const SITEMAP={village:'village',glade:'glade',keep:'keep','mage tower':'tower',monastery:'monastery',ruin:'ruin','monster den':'den','spawning grounds':'spawn',dungeon:'dungeon',tomb:'tomb'};
+function addTile(cq,cr,id){
+ const data=id==='start'?START_TILE:TILES[id||(id=S.stack.shift())];
+ TPOS.forEach((c,i)=>{
+  const q=cq+c[0],r=cr+c[1],f=data[1][i];
+  const h={q,r,t:data[0][i],site:null,enemy:null,defenders:[],seen:false,conquered:false,color:null};
+  if(f==='portal')h.site='portal';
+  else if(f==='rampaging')h.enemy=drawFoe('green');
+  else if(f==='draconum')h.enemy=drawFoe('red');
+  else if(f.startsWith('mine')){h.site='mine';h.color={red:'r',blue:'b',white:'w',green:'g'}[f.split(' ')[1]]||pick(BASIC);}
+  else if(f.startsWith('city')){
+   const color=f.split(' ')[1];h.site='city';h.color=color;h.defenders=CITY[color].g.map(drawFoe).map(e=>cityBuff(e,color));S.cityFound=true;
+  }else if(SITEMAP[f]){
+   h.site=SITEMAP[f];
+   if(h.site==='keep')h.defenders=[drawFoe('gray')];
+   if(h.site==='tower')h.defenders=[drawFoe('purple')];
+   if(h.site==='ruin'){h.ruin=JSON.parse(JSON.stringify(pick(RUINS)));if(h.ruin.mon){h.defenders=h.ruin.mon.map(drawFoe);}}
+   if(h.site==='monastery'&&S.advOffer){const more=offer('adv',20).filter(x=>!S.advOffer.includes(x));if(more.length)S.advOffer.push(more[0]);}
+  }
+  S.map[key(q,r)]=h;
+ });
+ S.tiles.push(key(cq,cr));
+ if(id[0]==='k')S.coreSeen=true;
+ reveal();
+}
+function cityBuff(e,color){
+ if(color==='white')e.d++;
+ if(color==='blue'){if(e.el==='fire'||e.el==='ice')e.a+=2;if(e.el==='cold')e.a++;}
+ const add=t=>{if(!e.tags.includes(t))e.tags.push(t);};
+ if(e.el==='phys'&&!e.tags.includes('summon')){if(color==='red')add('brutal');if(color==='green')add('poison');}
+ return e;
+}
+function reveal(){if(isDay())nbrs(S.q,S.r).forEach(h=>{if(h.defenders.length&&h.site!=='ruin')h.seen=true;});}
+// 쐐기형 지도: 타일 좌표 = a×(1,-3) + b×(3,-2), a,b ≥ 0
+const lattice=(q,r)=>[Math.round((-2*q-3*r)/7),Math.round((3*q+r)/7)];
+function frontier(){
+ if(!S.stack.length)return [];
+ const out={};
+ S.tiles.forEach(k=>{const [q,r]=k.split(',').map(Number);TDIR.forEach(d=>{const x=q+d[0],y=r+d[1],[a,b]=lattice(x,y);
+  if(a>=0&&b>=0&&a+b<=6&&!S.tiles.includes(key(x,y)))out[key(x,y)]={q:x,r:y,a,b};});});
+ const all=Object.values(out);
+ if(S.stack[0][0]==='k'){const inner=all.filter(f=>f.a>0&&f.b>0);if(inner.length)return inner;}
+ return all;
+}
+const nearTile=f=>TPOS.some(d=>adj({q:S.q,r:S.r},{q:f.q+d[0],r:f.r+d[1]}));
+
+/* ===== 마나 / 덱 ===== */
+function rollDie(){return pick(['r','b','w','g','y','k']);}
+function rollSource(){do{S.dice=[rollDie(),rollDie(),rollDie()];}while(S.dice.filter(c=>BASIC.includes(c)).length<2);}
+function draw(n){let c=0;while(n-->0&&S.deck.length){S.hand.push(S.deck.pop());c++;}return c;}
+function manaSources(need){
+ const ok=c=>{ if(need==='k')return c==='k'&&!dayMana(); return c===need||(c==='y'&&dayMana()); };
+ const out=[];
+ S.tokens.forEach((c,i)=>{if(ok(c))out.push({k:'token',i,c,label:COL[c]+' 토큰'});});
+ if(need!=='k'&&S.crystals[need]>0)out.push({k:'crystal',c:need,label:COL[need]+' 수정'});
+ if(S.tstate.stolen&&ok(S.tstate.stolen))out.push({k:'stolen',c:S.tstate.stolen,label:'강탈한 '+COL[S.tstate.stolen]});
+ if(S.used.length<S.dieLimit)S.dice.forEach((c,i)=>{if(ok(c)&&!S.used.includes(i))out.push({k:'die',i,c,label:'원천 '+COL[c]});});
+ return out;
+}
+function spend(src){
+ if(src.k==='token')S.tokens.splice(src.i,1);
+ else if(src.k==='crystal')S.crystals[src.c]--;
+ else if(src.k==='stolen')S.tstate.stolen=null;
+ else S.used.push(src.i);
+}
+// 두 개의 마나를 동시에 지불할 수 있는 조합 찾기
+function manaPair(c1,c2){
+ for(const a of manaSources(c1))for(const b of manaSources(c2)){
+  if(a.k==='die'&&b.k==='die'&&(a.i===b.i||S.dieLimit-S.used.length<2))continue;
+  if(a.k==='token'&&b.k==='token'&&a.i===b.i)continue;
+  if(a.k==='stolen'&&b.k==='stolen')continue;
+  if(a.k==='crystal'&&b.k==='crystal'&&c1===c2&&S.crystals[c1]<2)continue;
+  return [a,b];
+ }
+ return null;
+}
+function gainCrystal(c){if(S.crystals[c]<3){S.crystals[c]++;log(COL[c]+' 수정 획득');}else{S.tokens.push(c);log('수정이 가득 차 '+COL[c]+' 토큰 획득');}}
+
+/* ===== 되돌리기 ===== */
+function snap(){hist.push(JSON.stringify(S));if(hist.length>40)hist.shift();}
+function noUndo(){hist=[];}
+function undo(){if(!hist.length)return;S=JSON.parse(hist.pop());sel=null;targets=[];render();}
+
+/* ===== 효과 ===== */
+const COMBAT_OK={ranged:['rng','srg','token','crystal','draw'],block:['blk','fblk','iblk','token','crystal','draw'],damage:['token','crystal','draw'],attack:['atk','fatk','iatk','rng','srg','token','crystal','draw']};
+const NONCOMBAT=['move','inf','heal','token','crystal','draw'];
+const MANA_SP=['cpay','cany','xdie','mdraw','boost','tok'];
+function usable(eff){
+ if(MANA_SP.includes(eff.sp)){
+  if(eff.sp==='cpay')return manaSources(eff.c).length>0;
+  if(eff.sp==='mdraw')return S.dice.some((_,i)=>!S.used.includes(i));
+  return true;
+ }
+ const keys=Object.keys(eff).filter(k=>!['need','rep','sp','c'].includes(k));
+ const ok=S.combat?COMBAT_OK[S.combat.phase]:NONCOMBAT;
+ if(eff.sp==='discard'&&S.hand.filter(x=>x!=='wound').length<2)return false;
+ return keys.some(k=>ok.includes(k))&&(!S.combat||!keys.includes('heal'));
+}
+const SPTEXT={cpay:e=>COL[e.c]+' 마나 지불 → '+COL[e.c]+' 수정',cany:e=>COL[e.c]+' 수정 획득',xdie:()=>'원천 주사위 1개 추가 사용',mdraw:e=>'원천 주사위 1개를 가져와 '+COL[e.c]+' 토큰 2개',boost:()=>'다음 행동 카드: 마나 없이 강화, 수치 +2',tok:e=>COL[e.c]+' 마나 토큰'};
+const effText=e=>SPTEXT[e.sp]?SPTEXT[e.sp](e):(e.sp==='discard'?'카드 1장 버리고 ':'')+Object.keys(e).filter(k=>!['need','sp','c'].includes(k)).map(k=>TYPE[k]+' '+(k==='rep'&&e[k]>0?'+':'')+e[k]).join(', ');
+function apply(eff){
+ S.didSomething=true;
+ if(eff.sp==='cpay'){const src=manaSources(eff.c)[0];if(src){spend(src);gainCrystal(eff.c);}return;}
+ if(eff.sp==='cany'){gainCrystal(eff.c);return;}
+ if(eff.sp==='xdie'){S.dieLimit++;return;}
+ if(eff.sp==='mdraw'){
+  let i=S.dice.findIndex((c,j)=>!S.used.includes(j)&&c===eff.c);if(i<0)i=S.dice.findIndex((_,j)=>!S.used.includes(j));
+  S.dice[i]=eff.c;S.used.push(i);S.dieLimit++;S.tokens.push(eff.c,eff.c);return;
+ }
+ if(eff.sp==='boost'){S.boost=2;return;}
+ if(eff.sp==='tok'){S.tokens.push(eff.c);return;}
+ for(const k in eff){
+  const v=eff[k];if(k==='need'||k==='sp'||k==='c')continue;
+  if(k==='draw'){const n=draw(v);noUndo();log('카드 '+n+'장 뽑음');}
+  else if(k==='token'||k==='crystal'){for(let i=0;i<v;i++)S.pending.push(k);}
+  else if(k==='rep')changeRep(v);
+  else S.pool[k]+=v;
+ }
+ if(eff.sp==='discard')S.pending.push('discard');
+}
+function choosePending(c){snap();const k=S.pending.shift();if(k==='token')S.tokens.push(c);else gainCrystal(c);render();}
+function chooseDiscard(i){snap();S.pending.shift();const id=S.hand.splice(i,1)[0];S.discard.push(id);log(CARDS[id].name+' 버림');render();}
+function changeRep(v){S.rep=Math.max(-7,Math.min(7,S.rep+v));}
+const boosted=(e,b)=>{const o=Object.assign({},e);for(const k of ['move','inf','atk','fatk','iatk','rng','srg','blk','fblk','iblk','heal'])if(o[k])o[k]+=b;return o;};
+function playCard(idx,mode,optIdx,s1,s2,useBoost){
+ const id=S.hand[idx],c=CARDS[id];snap();
+ if(s1){
+  // 토큰 번호가 밀리지 않도록 큰 번호부터 사용
+  [s1,s2].filter(Boolean).sort((a,b)=>(b.i||0)-(a.i||0)).forEach(spend);
+ }
+ S.hand.splice(idx,1);S.play.push(id);
+ let eff=mode==='side'?{[optIdx]:1}:(mode==='basic'?c.basic:c.strong)[optIdx];
+ if(useBoost){eff=boosted(eff,S.boost);S.boost=0;}
+ log(c.name+' → '+effText(eff));
+ sel=null;apply(eff);render();
+}
+function useUnit(i,j){
+ const u=S.units[i],a=UNITS[u.id].ab[j];let src=null;if(S.combat&&S.combat.dark)return;
+ if(a.need){src=manaSources(a.need)[0];if(!src)return;}
+ snap();if(src)spend(src);u.spent=true;log(UNITS[u.id].name+' → '+effText(a));apply(a);sel=null;render();
+}
+function useSkill(i,j){
+ const s=S.skills[i],d=SKILLS[s.id];snap();s.used=true;log(d.name+' → '+effText(d.ab[j]));apply(d.ab[j]);sel=null;render();
+}
+function healWound(){const i=S.hand.indexOf('wound');if(i<0||S.pool.heal<1||S.combat)return;snap();S.hand.splice(i,1);S.pool.heal--;S.didSomething=true;log('상처 1장 치료');render();}
+function healUnit(i){const u=S.units[i],lv=UNITS[u.id].lv;if(S.pool.heal<lv||!u.wound||S.combat)return;snap();S.pool.heal-=lv;u.wound--;render();}
+function disband(i){snap();log(UNITS[S.units[i].id].name+' 해산');S.units.splice(i,1);sel=null;render();}
+
+/* ===== 이동 ===== */
+const cost=h=>isDay()?TER[h.t].d:TER[h.t].t;
+function canMove(h){return !(h.site==='city'&&S.scen==='recon')&&!S.over&&!S.combat&&!S.acted&&adj(S,h)&&cost(h)<99&&!h.enemy&&S.pool.move>=cost(h);}
+function moveTo(h){
+ if(!canMove(h))return;snap();
+ const from={q:S.q,r:S.r};
+ S.pool.move-=cost(h);S.q=h.q;S.r=h.r;S.moved=true;S.didSomething=true;
+ const provoked=Object.values(S.map).filter(m=>m.enemy&&adj(from,m)&&adj(h,m));
+ const assault=['keep','tower','city'].includes(h.site)&&!h.conquered&&h.defenders.length>0;
+ const before=Object.values(S.map).filter(m=>m.seen).length;
+ reveal();
+ if(Object.values(S.map).filter(m=>m.seen).length!==before)noUndo();
+ if(assault||provoked.length){
+  let list=[];
+  if(assault){changeRep(-1);h.defenders.forEach((e,i)=>list.push({e,from:key(h.q,h.r),d:i,site:true}));}
+  provoked.forEach(m=>list.push({e:m.enemy,from:key(m.q,m.r),ramp:true}));
+  startCombat(list,assault?key(h.q,h.r):null,from);
+ }
+ render();
+}
+function explore(f){
+ if(S.combat||S.acted||S.pool.move<2||!nearTile(f)||S.over||blocked()||!frontier().some(x=>x.q===f.q&&x.r===f.r))return;
+ const had=S.cityFound;
+ S.pool.move-=2;S.moved=true;S.didSomething=true;addTile(f.q,f.r);noUndo();
+ S.fame+=1;log('새 지역 탐험 (명성 +1)');
+ if(!had&&S.cityFound){
+  log('🏯 제국 도시를 발견했습니다!');
+  if(S.scen==='recon'){S.reconLeft=2;log('이번 턴과 다음 한 턴 뒤에 정찰이 끝납니다.');}
+ }
+ render();
+}
+function challenge(k){
+ const m=S.map[k];if(!m||!m.enemy||!adj(S,m)||S.acted||S.combat||blocked())return;
+ snap();startCombat([{e:m.enemy,from:k,ramp:true}],null,null);render();
+}
+const ADVENTURE=['ruin','den','spawn','dungeon','tomb'];
+const DARK=['dungeon','tomb'];
+function canEnter(){const h=here();return !S.over&&!S.combat&&!S.acted&&!blocked()&&ADVENTURE.includes(h.site)&&!h.conquered&&!(h.ruin&&!h.ruin.mon);}
+function enterRuin(){
+ if(!canEnter())return;const h=here();
+ if(!h.defenders.length)h.defenders=({den:['tan'],spawn:['tan','tan'],dungeon:['tan'],tomb:['red'],ruin:h.ruin?h.ruin.mon:[]}[h.site]).map(drawFoe);
+ startCombat(h.defenders.map((e,i)=>({e,from:key(h.q,h.r),d:i,ruin:true})),key(h.q,h.r),null,DARK.includes(h.site));render();
+}
+// 유적의 제단: 마나 3~4개를 바치고 명성 획득
+function altarNeed(){const t=here().ruin.req;if(/1 Green/.test(t))return ['g','b','w','r'];const c=/Blue/.test(t)?'b':/Red/.test(t)?'r':/White/.test(t)?'w':'g';return [c,c,c];}
+function altarPay(){
+ const backup=JSON.stringify(S);
+ for(const c of altarNeed()){const src=manaSources(c)[0];if(!src){S=JSON.parse(backup);return false;}spend(src);}
+ return true;
+}
+function canAltar(){const h=here();if(S.over||S.combat||S.acted||blocked()||h.site!=='ruin'||h.conquered||!h.ruin||h.ruin.mon)return false;const backup=JSON.stringify(S);const ok=altarPay();S=JSON.parse(backup);return ok;}
+function useAltar(){if(!canAltar())return;snap();altarPay();const h=here();h.conquered=true;S.acted=S.didSomething=true;S.fame+=h.ruin.fame;log('제단에 마나를 바침 (명성 +'+h.ruin.fame+')');render();}
+const here=()=>S.map[key(S.q,S.r)];
+
+/* ===== 전투 ===== */
+function startCombat(list,siteKey,from,dark){
+ noUndo();S.acted=true;S.didSomething=true;S.pool.heal=0;S.pool.move=0;
+ S.combat={phase:'ranged',foes:list.map(x=>Object.assign(x,{dead:false,blocked:false,done:false,summon:null,dmg:null})),siteKey,from,dark:!!dark,wounds:0,resUsed:[]};
+ list.forEach(x=>{if(x.site)S.map[x.from].seen=true;});
+ targets=[];sel=null;log('⚔️ 전투 시작!');
+}
+const alive=()=>S.combat.foes.filter(f=>!f.dead);
+function attackValue(list,ranged){
+ const fortified=ranged&&list.some(f=>f.site||f.e.tags.includes('fort'));
+ const res={phys:list.some(f=>f.e.tags.includes('physRes')),fire:list.some(f=>f.e.tags.includes('fireRes')),ice:list.some(f=>f.e.tags.includes('iceRes'))};
+ const p=S.pool;let phys=0,fire=0,ice=0;
+ if(ranged){phys=p.srg+(fortified?0:p.rng);}else{phys=p.atk+p.rng+p.srg;fire=p.fatk;ice=p.iatk;}
+ const h=(v,r)=>r?Math.floor(v/2):v;
+ return {total:h(phys,res.phys)+h(fire,res.fire)+h(ice,res.ice),fortified};
+}
+// 성채 안의 요새화 적은 이중 요새 → 원거리 단계에서 공격 불가
+const doubleFort=f=>f.site&&f.e.tags.includes('fort');
+const defOf=f=>f.e.d;
+function doAttack(){
+ const c=S.combat,ranged=c.phase==='ranged';
+ const list=targets.map(i=>c.foes[i]).filter(f=>!f.dead);
+ if(!list.length||(ranged&&list.some(doubleFort)))return;
+ const v=attackValue(list,ranged),need=list.reduce((a,f)=>a+defOf(f),0);
+ if(v.total<need)return;
+ snap();
+ if(ranged){S.pool.srg=0;if(!v.fortified)S.pool.rng=0;}else{S.pool.atk=S.pool.fatk=S.pool.iatk=S.pool.rng=S.pool.srg=0;}
+ list.forEach(f=>{f.dead=true;S.fame+=f.e.f;log(f.e.name+' 격파 (명성 +'+f.e.f+')');
+  if(f.ramp){S.map[f.from].enemy=null;changeRep(f.e.type==='red'?2:1);}});
+ targets=[];if(!alive().length)endCombat();render();
+}
+function toBlock(){
+ const c=S.combat;snap();c.phase='block';S.pool.fatk=S.pool.iatk=0;targets=[];
+ alive().forEach(f=>{if(f.e.tags.includes('summon')){f.summon=drawFoe('tan');noUndo();log(f.e.name+'이(가) '+f.summon.name+' 소환!');}});
+ render();
+}
+const attacker=f=>f.summon||f.e;
+const needBlock=f=>attacker(f).a*(attacker(f).tags.includes('swift')?2:1);
+function blockValue(f){
+ const el=attacker(f).el,p=S.pool;
+ if(el==='fire')return p.iblk+Math.floor((p.blk+p.fblk)/2);
+ if(el==='ice')return p.fblk+Math.floor((p.blk+p.iblk)/2);
+ if(el==='cold')return Math.floor((p.blk+p.fblk+p.iblk)/2);
+ return p.blk+p.fblk+p.iblk;
+}
+function doBlock(i){const f=S.combat.foes[i];if(blockValue(f)<needBlock(f))return;snap();f.blocked=true;S.pool.blk=S.pool.fblk=S.pool.iblk=0;log(attacker(f).name+'의 공격 방어 성공');render();}
+function toDamage(){
+ const c=S.combat;snap();c.phase='damage';S.pool.blk=S.pool.fblk=S.pool.iblk=0;
+ alive().forEach(f=>{if(!f.blocked){const a=attacker(f);f.dmg=a.a*(a.tags.includes('brutal')?2:1);}});
+ if(!pendingDmg())toAttack();else render();
+}
+const pendingDmg=()=>alive().some(f=>f.dmg>0);
+function dmgUnit(i,ui){
+ const c=S.combat,f=c.foes[i],a=attacker(f),u=S.units[ui];if(c.dark||!u||u.wound||!(f.dmg>0))return;const d=UNITS[u.id];snap();
+ const resist=(a.el==='cold'?['fire','ice'].every(x=>d.res.includes(x)):d.res.includes(a.el))&&!c.resUsed.includes(u.uid);
+ if(resist){f.dmg-=d.armor;c.resUsed.push(u.uid);if(f.dmg<=0){f.dmg=0;log(d.name+'이(가) 저항으로 피해를 흡수');finishDmg();return;}}
+ if(a.tags.includes('paralyze')){S.units.splice(ui,1);log(d.name+' 마비로 전사');}
+ else{u.wound=a.tags.includes('poison')?2:1;log(d.name+' 부상');}
+ f.dmg=Math.max(0,f.dmg-d.armor);finishDmg();
+}
+function dmgHero(i){
+ const c=S.combat,f=c.foes[i],a=attacker(f);if(!(f.dmg>0))return;snap();
+ const n=Math.ceil(f.dmg/armor());f.dmg=0;
+ for(let k=0;k<n;k++){S.hand.push('wound');if(a.tags.includes('poison'))S.discard.push('wound');}
+ c.wounds+=n;log('영웅이 상처 '+n+'장을 받음');
+ const ko=c.wounds>=handLimit();
+ if(ko||a.tags.includes('paralyze')){
+  S.discard.push(...S.hand.filter(x=>x!=='wound'));S.hand=S.hand.filter(x=>x==='wound');
+  log(ko?'기절! 상처가 아닌 카드를 모두 버립니다.':'마비! 상처가 아닌 카드를 모두 버립니다.');
+ }
+ finishDmg();
+}
+function finishDmg(){if(!pendingDmg())toAttack();else render();}
+function toAttack(){S.combat.phase='attack';targets=[];render();}
+function endCombat(){
+ const c=S.combat,win=!alive().length;
+ const site=c.siteKey?S.map[c.siteKey]:null;
+ if(site){
+  const dead=c.foes.filter(f=>f.d!==undefined&&f.dead).map(f=>f.d);
+  site.defenders=site.defenders.filter((_,i)=>!dead.includes(i));
+  if(!site.defenders.length){
+   site.conquered=true;log(SITE[site.site].n+' 정복!');
+   siteReward(site);
+  }else{
+   if(DARK.includes(site.site)||site.site==='den'||site.site==='spawn')site.defenders=[];
+   if(c.from&&c.foes.some(f=>f.site&&!f.dead)){S.q=c.from.q;S.r=c.from.r;log('공략 실패. 이전 칸으로 후퇴합니다.');}
+  }
+ }
+ log(win?'전투 승리':'전투 종료');
+ S.combat=null;S.pool=emptyPool();targets=[];noUndo();
+}
+function randomCrystals(n){for(let i=0;i<n;i++)gainCrystal(pick(BASIC));}
+// 아티팩트는 미구현이라 명성 +2와 무작위 수정 2개로 대체
+function artifact(n){for(let i=0;i<n;i++){S.fame+=2;randomCrystals(2);log('유물 대체 보상: 명성 +2, 수정 2개');}}
+function siteReward(h){
+ const R=S.rewards;
+ if(h.site==='tower')R.push('spell');
+ if(h.site==='den')randomCrystals(2);
+ if(h.site==='spawn'){randomCrystals(3);artifact(1);}
+ if(h.site==='dungeon'){if(Math.random()<.33)R.push('spell');else artifact(1);}
+ if(h.site==='tomb'){R.push('spell');artifact(1);}
+ if(h.site==='ruin'&&h.ruin){
+  const t=h.ruin.reward||'';const m=t.match(/(\d) Artifact/);if(m)artifact(+m[1]);
+  if(/Spell/.test(t))R.push('spell');if(/Advanced/.test(t))R.push('adv');if(/Unit/.test(t))R.push('unit');
+  if(/crystals/.test(t))BASIC.forEach(gainCrystal);
+ }
+ if(h.site==='city'&&S.scen==='conquest')S.over='win';
+}
+function finishCombat(){endCombat();render();}
+
+/* ===== 교류 ===== */
+function interactSite(){
+ const h=here();if(S.combat||!h.site)return null;
+ if(h.site==='village'||h.site==='monastery')return h.site;
+ if((h.site==='keep'||h.site==='tower'||h.site==='city')&&h.conquered)return h.site;
+ return null;
+}
+function beginInteract(){
+ const m=REPMOD[S.rep+7];
+ if(!S.interacted){S.interacted=true;S.acted=true;S.pool.inf+=m;log('교류 시작 (평판 보정 '+(m>=0?'+':'')+m+')');}
+}
+function canInteract(){return interactSite()&&(!S.acted||S.interacted)&&REPMOD[S.rep+7]!==null;}
+const effInf=()=>S.pool.inf+(S.interacted?0:(REPMOD[S.rep+7]||0));
+function recruit(i){
+ const id=S.unitOffer[i],u=UNITS[id];
+ if(!canInteract()||!u.sites.includes(interactSite())||effInf()<u.cost||S.units.length>=slots())return;
+ snap();beginInteract();S.pool.inf-=u.cost;S.units.push({id,spent:false,wound:0,uid:Date.now()+Math.random()});S.unitOffer.splice(i,1);S.didSomething=true;log(u.name+' 고용');render();
+}
+const healPrice=()=>interactSite()==='village'?3:interactSite()==='monastery'?2:null;
+function buyHeal(){const p=healPrice();if(!p||!canInteract()||effInf()<p||!S.hand.includes('wound'))return;snap();beginInteract();S.pool.inf-=p;S.hand.splice(S.hand.indexOf('wound'),1);S.didSomething=true;log('상처 치료를 구매');render();}
+function learnAdv(i){
+ if(!canInteract()||interactSite()!=='monastery'||effInf()<6)return;
+ snap();beginInteract();S.pool.inf-=6;const id=S.advOffer.splice(i,1)[0];S.discard.push(id);S.didSomething=true;log(CARDS[id].name+' 습득 (버린 더미로)');render();
+}
+function learnSpell(i){
+ const id=S.spellOffer[i],src=manaSources(CARDS[id].color)[0];
+ if(!canInteract()||interactSite()!=='tower'||effInf()<7||!src)return;
+ snap();beginInteract();spend(src);S.pool.inf-=7;S.spellOffer.splice(i,1);S.discard.push(id);S.didSomething=true;log(CARDS[id].name+' 주문 습득');render();
+}
+function refill(list,kind){const more=offer(kind,30).filter(x=>!list.includes(x));if(more.length)list.push(more[0]);}
+function takeReward(i){
+ const kind=S.rewards[0];
+ if(kind==='unit'){
+  if(i>=0){const id=S.unitOffer.splice(i,1)[0];S.units.push({id,spent:false,wound:0,uid:Math.random()});log(UNITS[id].name+' 합류');}
+ }else{
+  const list=kind==='spell'?S.spellOffer:S.advOffer;
+  if(i>=0){const id=list.splice(i,1)[0];S.deck.push(id);refill(list,kind);log(CARDS[id].name+'을(를) 덱 맨 위에 놓음');}
+ }
+ S.rewards.shift();noUndo();render();
+}
+
+/* ===== 턴 / 라운드 ===== */
+function levelUp(){
+ while(S.level<10&&S.fame>=FAME[S.level]){
+  S.level++;log('🎉 레벨 '+S.level+' 달성!');
+  if(S.level%2===0)S.levelRewards=(S.levelRewards||0)+1;
+ }
+}
+function takeLevel(skill,cardId){
+ S.skills.push({id:skill,used:false});S.advOffer.splice(S.advOffer.indexOf(cardId),1);S.deck.push(cardId);refill(S.advOffer,'adv');
+ S.levelRewards--;sel=null;noUndo();log(SKILLS[skill].name+' 기술과 '+CARDS[cardId].name+' 획득');render();
+}
+const blocked=()=>!!(S.over||S.combat||S.choosing||S.pending.length||S.rewards.length||S.levelRewards);
+const fresh=()=>!S.moved&&!S.acted&&!S.didSomething;
+function endTurn(){
+ if(blocked())return;
+ if(!S.didSomething)return;
+ const h=here();
+ if(h.site==='glade'){let i=S.hand.indexOf('wound');if(i>=0){S.hand.splice(i,1);log('숲터에서 상처 치료');}else{i=S.discard.indexOf('wound');if(i>=0){S.discard.splice(i,1);log('숲터에서 상처 치료');}}}
+ if(h.site==='mine')gainCrystal(h.color);
+ finishTurn();
+}
+function dummyTurn(){
+ const d=S.dummy;if(d.done)return;
+ if(S.tstate.skipDummy){S.tstate.skipDummy=false;log('가상 상대의 차례를 건너뜀');return;}
+ if(!d.deck.length){d.done=true;S.lastTurn=true;log('⏳ 가상 상대가 라운드 종료 선언 — 마지막 한 턴!');return;}
+ let last=null;for(let i=0;i<3&&d.deck.length;i++)last=d.deck.pop();
+ let extra=d.crystals[last]||0;while(extra-->0&&d.deck.length)d.deck.pop();
+}
+function finishTurn(){
+ S.used.forEach(i=>S.dice[i]=rollDie());S.used=[];S.dieLimit=1;S.boost=0;
+ S.discard.push(...S.play);S.play=[];S.tokens=[];S.pool=emptyPool();
+ S.moved=S.acted=S.interacted=S.didSomething=false;S.tstate.turnUsed=false;
+ S.skills.forEach(s=>{if(SKILLS[s.id].per==='turn')s.used=false;});
+ levelUp();
+ const nearKeep=[here()].concat(nbrs(S.q,S.r)).some(m=>m.site==='keep'&&m.conquered);
+ const plan=S.tactic==='d4'&&S.hand.length>=2?1:0;
+ draw(Math.max(0,handLimit()+(nearKeep?1:0)-S.hand.length));if(plan)draw(1);
+ noUndo();sel=null;targets=[];S.turn++;
+ if(S.reconLeft){S.reconLeft--;if(!S.reconLeft){S.over='win';render();return;}}
+ if(S.lastTurn){nextRound();return;}
+ dummyTurn();
+ startOfTurn();render();
+}
+function startOfTurn(){if(here().site==='glade'){S.tokens.push(isDay()?'y':'k');log('마법의 숲터: '+(isDay()?'황금':'검정')+' 토큰');}}
+function rest(){
+ if(blocked()||!fresh()||!S.hand.length)return;
+ if(S.hand.some(x=>x!=='wound')){sel={type:'rest'};render();return;}
+ const i=S.hand.indexOf('wound');S.discard.push(S.hand.splice(i,1)[0]);log('느린 회복: 상처 1장 버림');finishTurn();
+}
+function restWith(i){
+ const c=S.hand.splice(i,1)[0];const w=S.hand.filter(x=>x==='wound');S.hand=S.hand.filter(x=>x!=='wound');
+ S.discard.push(c,...w);log('휴식: '+CARDS[c].name+'와(과) 상처 '+w.length+'장 버림');finishTurn();
+}
+const canEndRound=()=>!blocked()&&!S.deck.length&&!S.didSomething;
+function endRound(){if(!canEndRound())return;nextRound();}
+function nextRound(){
+ const sc=SCEN[S.scen];
+ if(S.reconLeft){S.over='win';render();return;}
+ if(S.round>=sc.rounds){S.over='lose';render();return;}
+ S.round++;S.turn=1;S.deck=shuffle(S.deck.concat(S.hand,S.discard,S.play,S.tstate.stash||[]));S.hand=[];S.discard=[];S.play=[];S.tokens=[];S.used=[];S.dieLimit=1;S.boost=0;S.pool=emptyPool();
+ S.moved=S.acted=S.interacted=S.didSomething=false;
+ S.units.forEach(u=>u.spent=false);S.skills.forEach(s=>s.used=false);
+ dealUnits();S.spellOffer=offer('spell',3);
+ const d=S.dummy;d.base.push(pick(BASIC));d.crystals[pick(BASIC)]++;d.deck=shuffle(d.base.slice());d.done=false;S.lastTurn=false;
+ S.tactic=null;S.tstate={};S.choosing=true;
+ rollSource();draw(handLimit());if(isDay())reveal();noUndo();sel=null;log('— '+S.round+'라운드 ('+(isDay()?'낮':'밤')+') —');render();
+}
+
+/* ===== 전술 ===== */
+function chooseTactic(id){
+ S.tactic=id;S.choosing=false;S.tstate={};noUndo();log('전술: '+TACTICS[id][0]);
+ if(id==='d5'){const n=draw(2);log('카드 '+n+'장 뽑음');}
+ if(id==='d2')sel={type:'multi',use:'d2',max:3,list:[]};
+ if(id==='d3')sel={type:'steal'};
+ if(id==='n5')sel={type:'search'};
+ startOfTurn();render();
+}
+function stealDie(i){S.tstate.stolen=S.dice[i];S.dice[i]=rollDie();sel=null;noUndo();log(COL[S.tstate.stolen]+' 마나 확보');render();}
+function searchDeck(id){const i=S.deck.indexOf(id);if(i>=0){S.hand.push(S.deck.splice(i,1)[0]);shuffle(S.deck);}sel=null;noUndo();render();}
+function multiToggle(i){const l=sel.list,j=l.indexOf(i);if(j>=0)l.splice(j,1);else if(l.length<sel.max)l.push(i);render();}
+function multiConfirm(){
+ const use=sel.use,ids=sel.list.slice().sort((a,b)=>b-a).map(i=>S.hand.splice(i,1)[0]);
+ if(use==='d2'){S.discard.push(...ids);S.deck=shuffle(S.deck.concat(S.discard));S.discard=[];}
+ else{S.deck=shuffle(S.deck.concat(ids));S.tstate.used=true;}
+ draw(ids.length);sel=null;noUndo();render();
+}
+function tacticActions(){
+ const t=S.tactic,st=S.tstate,out=[];if(S.over||S.combat||S.choosing||sel)return out;
+ if(t==='d6'&&!st.used&&!S.dummy.done)out.push(['적절한 순간 사용','tacticUse()']);
+ if(t==='n2'&&!st.used&&!S.deck.length&&S.discard.length)out.push(['긴 밤 사용','tacticUse()']);
+ if(t==='n3'&&!st.turnUsed&&!S.used.length)out.push(['주사위 다시 굴리기','sel={type:\'reroll\',list:[]};render()']);
+ if(t==='n4'&&!st.used&&fresh()&&S.hand.length)out.push(['명상: 손패 교체','sel={type:\'multi\',use:\'n4\',max:5,list:[]};render()']);
+ if(t==='n6'&&!st.turnUsed&&fresh()){
+  if(S.deck.length)out.push(['힘 비축 ('+(st.stash||[]).length+')','stashCard()']);
+  if((st.stash||[]).length)out.push(['비축 카드 회수','takeStash()']);
+ }
+ return out;
+}
+function tacticUse(){
+ if(S.tactic==='d6')S.tstate.skipDummy=true;
+ if(S.tactic==='n2'){shuffle(S.discard);S.deck.push(...S.discard.splice(0,3));}
+ S.tstate.used=true;noUndo();render();
+}
+function stashCard(){(S.tstate.stash=S.tstate.stash||[]).push(S.deck.pop());S.tstate.turnUsed=true;noUndo();render();}
+function takeStash(){S.hand.push(...S.tstate.stash);S.tstate.stash=[];S.tstate.turnUsed=true;noUndo();render();}
+function rerollDice(){sel.list.forEach(i=>S.dice[i]=rollDie());S.tstate.turnUsed=true;sel=null;noUndo();render();}
+function score(){return S.fame+(S.over==='win'?15+(SCEN[S.scen].rounds-S.round)*5:0)+S.units.reduce((a,u)=>a+UNITS[u.id].lv,0)-[...S.deck,...S.hand,...S.discard,...S.play].filter(x=>x==='wound').length*2;}
+/* ===== 화면 (모바일 우선) ===== */
+const $=id=>document.getElementById(id);
+const mana=c=>`<i class="dot" style="background:${HEX[c]}" title="${COL[c]}"></i>`;
+const btn=(label,js,on=true,cls='')=>`<button class="${cls}" ${on?'':'disabled'} onclick="${js}">${label}</button>`;
+const SAVEKEY='mk-ko-save-v2';
+let tab='map', picked=null, view=null, info=null;
+function save(){try{localStorage.setItem(SAVEKEY,JSON.stringify(S));}catch(e){}}
+function load(){try{const v=JSON.parse(localStorage.getItem(SAVEKEY));if(v&&v.v===2&&v.map&&v.dice){S=v;return true;}}catch(e){}return false;}
+function start(sc){newGame(sc);info=null;picked=null;view=null;tab='map';render();}
+function menu(){info='menu';render();}
+function showHelp(){document.getElementById('help').showModal();}
+function closeInfo(){info=null;render();}
+function setTab(t){tab=t;render();}
+function select(type,i){sel=sel&&sel.type===type&&sel.i===i?null:{type,i};render();}
+function clickCard(i){
+ if(sel&&sel.type==='rest'){if(S.hand[i]!=='wound')restWith(i);return;}
+ if(sel&&sel.type==='multi'){multiToggle(i);return;}
+ if(sel&&['steal','search','reroll'].includes(sel.type))return;
+ select('card',i);
+}
+let opts=[];
+function doOpt(n){const f=opts[n];if(f)f();}
+function opt(label,fn,on){opts.push(fn);return btn(label,`doOpt(${opts.length-1})`,on);}
+function cardOptions(i){
+ const c=CARDS[S.hand[i]];
+ if(c.id==='wound')return `<b>상처</b> — 사용할 수 없습니다. 치유나 휴식으로 없애세요.`+(S.pool.heal>0&&!S.combat?' '+btn('치유 1로 제거','healWound()'):'');
+ const spell=c.kind==='spell';let h='';
+ [['basic','기본',c.basic],['strong','강화',c.strong]].forEach(([mode,label,list])=>{
+  h+=`<div class="row"><span class="lbl">${label}${spell?' '+mana(c.color)+(mode==='strong'?mana('k'):''):mode==='strong'?' '+mana(c.color):''}</span>`;
+  list.forEach((e,j)=>{
+   const ok=usable(e),t=effText(e);
+   if(!spell&&mode==='basic'){h+=opt(t,()=>playCard(i,mode,j),ok);return;}
+   if(spell&&mode==='strong'){const pair=manaPair(c.color,'k');h+=opt(t+(pair?` <small>${pair[0].label}+${pair[1].label}</small>`:' <small>마나 부족</small>'),()=>playCard(i,mode,j,pair[0],pair[1]),ok&&!!pair);return;}
+   const seen={};let any=false;
+   if(S.boost&&!spell&&c.id!=='conc'){any=true;h+=opt(`${effText(boosted(e,S.boost))} <small>집중 효과</small>`,()=>playCard(i,mode,j,null,null,true),ok);}
+   manaSources(c.color).forEach(src=>{if(seen[src.label])return;seen[src.label]=1;any=true;h+=opt(`${t} <small>← ${src.label}</small>`,()=>playCard(i,mode,j,src),ok);});
+   if(!any)h+=opt(t+' <small>마나 없음</small>',null,false);
+  });
+  h+='</div>';
+ });
+ h+='<div class="row"><span class="lbl">눕히기</span>';
+ ['move','inf','atk','blk'].forEach(k=>h+=opt(TYPE[k]+' 1',()=>playCard(i,'side',k),usable({[k]:1})));
+ return h+'</div>';
+}
+function abilityRow(list,call){
+ return list.map((a,j)=>{const ok=usable(a)&&(!a.need||manaSources(a.need).length>0);return btn(effText(a)+(a.need?' '+mana(a.need):''),`${call},${j})`,ok);}).join('');
+}
+function hexPoints(x,y,s){return [0,1,2,3,4,5].map(i=>{const a=Math.PI/180*(60*i-30);return (x+s*Math.cos(a)).toFixed(1)+','+(y+s*Math.sin(a)).toFixed(1);}).join(' ');}
+const XY=(q,r,s=36)=>[s*Math.sqrt(3)*(q+r/2),s*1.5*r];
+function foeText(e){return `${e.name} (공격 ${e.a}${e.el!=='phys'?' '+ELN[e.el]:''}, 방어력 ${e.d}, 명성 ${e.f}${e.tags.length?', '+e.tags.map(t=>TAGS[t]).join(', '):''})`;}
+function drawMap(){
+ let g='';
+ const open=!S.combat&&!S.over;
+ if(open)frontier().forEach(f=>{
+  const near=nearTile(f),on=near&&S.pool.move>=2&&!S.acted;
+  g+=`<g class="fog ${on?'can':''} ${near?'':'far'}" data-f="${f.q},${f.r}">`+TPOS.map(d=>{const [a,b]=XY(f.q+d[0],f.r+d[1]);return `<polygon points="${hexPoints(a,b,35)}"/>`;}).join('');
+  const [x,y]=XY(f.q,f.r);g+=`<text x="${x}" y="${y}">${S.stack[0][0]==='k'?'핵심 지역':'시골 지역'}</text><text x="${x}" y="${y+16}">${near?'탐험 (이동 2)':'?'}</text></g>`;
+ });
+ Object.values(S.map).forEach(h=>{
+  const [x,y]=XY(h.q,h.r),t=TER[h.t],k=key(h.q,h.r),mv=canMove(h)&&!blocked(),ch=h.enemy&&adj(S,h)&&!S.acted&&open;
+  g+=`<g class="hex ${mv?'can':''} ${ch?'foe':''} ${picked===k?'picked':''}" data-k="${k}"><polygon points="${hexPoints(x,y,35)}" fill="${t.c}"/>`;
+  if(h.t!=='ocean')g+=`<text class="ter" x="${x}" y="${y-19}">${t.i} ${cost(h)<99?cost(h):'✕'}</text>`;
+  if(h.site){const nm=h.site==='city'?CITY[h.color].n:SITE[h.site].n;g+=`<text class="ico" x="${x}" y="${y+6}">${SITE[h.site].i}</text><text class="nm" x="${x}" y="${y+22}">${nm}${h.site==='mine'?'·'+COL[h.color]:''}</text>`;}
+  if(h.enemy)g+=`<text class="ico" x="${x}" y="${y+6}">${h.enemy.type==='red'?'🐉':'👹'}</text><text class="nm" x="${x}" y="${y+22}">공${h.enemy.a} 방${h.enemy.d}</text>`;
+  if(h.defenders.length)g+=`<circle cx="${x+18}" cy="${y-5}" r="8" fill="#7a1f1f"/><text class="cnt" x="${x+18}" y="${y-1}">${h.defenders.length}</text>`;
+  if(h.conquered)g+=`<text x="${x-19}" y="${y}">🚩</text>`;
+  g+='</g>';
+ });
+ const [px,py]=XY(S.q,S.r),dx=here().site?-17:0;
+ g+=`<g class="hero"><circle cx="${px+dx}" cy="${py+(dx?-5:0)}" r="11"/><text x="${px+dx}" y="${py+(dx?0:5)}">나</text></g>`;
+ const svg=$('svg');svg.innerHTML=g;if(!view)center();applyView();
+ drawPick();
+}
+function center(){const [x,y]=XY(S.q,S.r),w=340,box=$('map').getBoundingClientRect(),h=w*(box.height||300)/(box.width||360);view={x:x-w/2,y:y-h*.64,w};}
+function recenter(){view=null;render();}
+function viewH(){const b=$('map').getBoundingClientRect();return view.w*(b.height||300)/(b.width||360);}
+function applyView(){$('svg').setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${viewH()}`);}
+function zoom(f){const h=viewH(),nw=Math.max(180,Math.min(1300,view.w*f)),r=nw/view.w;view={x:view.x+view.w*(1-r)/2,y:view.y+h*(1-r)/2,w:nw};applyView();}
+function tapMap(el){
+ const g=el&&el.closest&&el.closest('g[data-k],g[data-f]');
+ picked=g?(g.dataset.k||'f:'+g.dataset.f):null;render();
+}
+function initGestures(){
+ const m=$('svg');let pts=new Map(),moved=0,downEl=null,pinch=0;
+ m.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===1){moved=0;downEl=e.target;}try{m.setPointerCapture(e.pointerId);}catch(_){}});
+ m.addEventListener('pointermove',e=>{
+  const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(pts.size===1){moved+=Math.abs(dx)+Math.abs(dy);const sc=view.w/m.getBoundingClientRect().width;view.x-=dx*sc;view.y-=dy*sc;applyView();}
+  else{moved=99;const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch&&d)zoom(pinch/d);pinch=d;}
+ });
+ const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pts.size<2)pinch=0;if(!pts.size&&moved<10&&e.type==='pointerup')tapMap(downEl);};
+ m.addEventListener('pointerup',up);m.addEventListener('pointercancel',up);
+ m.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.12:.89);},{passive:false});
+}
+function goMove(){const h=S.map[picked];picked=null;if(h&&canMove(h)&&!blocked()){moveTo(h);if(S.combat)tab='act';else center();render();}}
+function goChallenge(){const k=picked;picked=null;challenge(k);if(S.combat)tab='act';render();}
+function goExplore(){const [q,r]=picked.slice(2).split(',').map(Number);picked=null;explore({q,r});render();}
+function drawPick(){
+ let o='';
+ if(picked&&picked.startsWith('f:')){
+  const [q,r]=picked.slice(2).split(',').map(Number),f=frontier().find(f=>f.q===q&&f.r===r);
+  if(f)o=`<b>미탐험 지역</b> <small>${nearTile(f)?'':'— 가장자리까지 가야 열 수 있습니다'}</small><div>${btn('탐험하기 (이동 2)','goExplore()',nearTile(f)&&S.pool.move>=2&&!S.acted&&!blocked(),'main')}</div>`;
+ }else if(picked&&S.map[picked]){
+  const h=S.map[picked],t=TER[h.t];
+  o=`<b>${h.site?(h.site==='city'?CITY[h.color].n:SITE[h.site].n)+' · ':''}${t.n}</b>${cost(h)<99?' · 이동 '+cost(h):''}`;
+  if(h.enemy)o+=`<div>${PILE[h.enemy.type]}: ${foeText(h.enemy)}</div>`;
+  if(h.site==='city')o+=`<div><small>${CITY[h.color].t}${S.scen==='recon'?' · 정찰 시나리오에서는 발견만 하면 됩니다':''}</small></div>`;
+  if(h.defenders.length)o+=`<div>수비: ${h.seen||h.site==='ruin'&&isDay()?h.defenders.map(foeText).join('<br>'):'미확인 '+h.defenders.length+'마리'}</div>`;
+  if(SITEHELP[h.site])o+=`<div><small>${SITEHELP[h.site]}</small></div>`;
+  let a='';
+  if(adj(S,h)&&!h.enemy&&cost(h)<99&&!(h.site==='city'&&S.scen==='recon')){
+   const assault=['keep','tower','city'].includes(h.site)&&!h.conquered&&h.defenders.length;
+   a+=btn(assault?'공격 진입 (평판 -1)':`여기로 이동 (${cost(h)})`,'goMove()',canMove(h)&&!blocked(),'main');
+   if(S.pool.move<cost(h)&&!S.acted)a+=' <small>이동 점수가 부족합니다</small>';
+  }
+  if(adj(S,h)&&h.enemy)a+=btn('도전하기 (전투)','goChallenge()',!S.acted&&!blocked(),'main');
+  o+=`<div>${a}</div>`;
+ }
+ $('pick').innerHTML=o?`<button class="x" onclick="picked=null;render()">✕</button>${o}`:'';
+}
+const SITEHELP={village:'교류: 유닛 고용, 치료(영향력 3)',monastery:'교류: 고용, 치료(2), 고급 행동 배우기(6)',keep:'공략하면 고용 가능. 옆에서 턴을 마치면 손패 +1',tower:'공략하면 주문 보상. 이후 주문 구매(7+마나)',mine:'여기서 턴을 마치면 수정 획득',glade:'턴 시작: 황금/검정 토큰. 턴 종료: 상처 1장 제거',ruin:'제단(마나 바치기) 또는 괴물과 전투',den:'던전 괴물 1마리 → 수정 2개',spawn:'던전 괴물 2마리 → 수정 3개 + 유물 대체 보상',dungeon:'밤 마나 규칙, 유닛 사용 불가',tomb:'드래코넘과 전투. 밤 마나 규칙, 유닛 사용 불가'};
+function toggleTarget(i){targets=targets.includes(i)?targets.filter(x=>x!==i):targets.concat(i);render();}
+function combatPanel(){
+ const c=S.combat;if(!c)return '';
+ const names={ranged:'① 원거리·공성',block:'② 방어',damage:'③ 피해 배정',attack:'④ 근접 공격'};
+ const guide={ranged:'원거리/공성 공격을 낸 뒤, 적을 선택해 격파하세요. 요새화된 적에게는 공성만 통합니다.',block:'방어를 쌓은 뒤 막을 적의 [방어] 버튼을 누르세요. 한 번에 한 적씩 막습니다.',damage:'막지 못한 공격을 부대 또는 영웅에게 배정하세요.',attack:'공격을 쌓고 적을 선택해 격파하세요. 여러 적을 묶으면 방어력이 합산됩니다.'};
+ let h=`<div class="phases">${Object.keys(names).map(k=>`<span class="${k===c.phase?'on':''}">${names[k]}</span>`).join('')}</div><p>${guide[c.phase]}</p>`;
+ c.foes.forEach((f,i)=>{
+  const a=attacker(f);
+  h+=`<div class="enemy ${f.dead?'dead':''}">`;
+  if((c.phase==='ranged'||c.phase==='attack')&&!f.dead)h+=`<label><input type="checkbox" ${targets.includes(i)?'checked':''} onchange="toggleTarget(${i})"> ${foeText(f.e)}${f.site?' · 거점 요새화':''}</label>`;
+  else h+=`<span>${foeText(f.e)}${f.dead?' — 격파':''}</span>`;
+  if(!f.dead&&c.phase==='block'){
+   h+=f.summon?`<div>↳ 소환: ${foeText(f.summon)}</div>`:'';
+   h+=f.blocked?' ✅ 방어함':` ${btn(`방어 (${blockValue(f)} / ${needBlock(f)} 필요)`,`doBlock(${i})`,blockValue(f)>=needBlock(f))}`;
+  }
+  if(!f.dead&&c.phase==='damage'&&f.dmg>0){
+   h+=`<div><b>${a.name}의 피해 ${f.dmg}</b> ${a.tags.map(t=>TAGS[t]).join(', ')}<br>`;
+   S.units.forEach((u,j)=>{if(!u.wound)h+=btn(UNITS[u.id].name+'에게',`dmgUnit(${i},${j})`);});
+   h+=btn(`영웅이 받기 (상처 ${Math.ceil(f.dmg/armor())}장)`,`dmgHero(${i})`,true,'danger')+'</div>';
+  }
+  h+='</div>';
+ });
+ if(c.phase==='ranged'||c.phase==='attack'){
+  const list=targets.map(i=>c.foes[i]).filter(f=>f&&!f.dead),ranged=c.phase==='ranged';
+  const v=list.length?attackValue(list,ranged):{total:0},need=list.reduce((a,f)=>a+defOf(f),0),dbl=ranged&&list.some(doubleFort);
+  h+=btn(dbl?'이중 요새: 이 단계에선 공격 불가':`선택한 적 격파 (${v.total} / ${need} 필요)`,'doAttack()',list.length>0&&!dbl&&v.total>=need,'main');
+ }
+ if(c.phase==='ranged')h+=btn('다음: 방어 단계 ▶','toBlock()',!S.pending.length);
+ if(c.phase==='block')h+=btn('방어 끝내기 ▶','toDamage()');
+ if(c.phase==='attack')h+=btn('전투 종료','finishCombat()',!S.pending.length);
+ return `<section class="combat"><h2>⚔️ 전투</h2>${h}</section>`;
+}
+function sitePanel(){
+ if(S.combat||S.over)return '';
+ const h=here(),type=interactSite();let o='';
+ if(SITEHELP[h.site])o+=`<p><small>${SITEHELP[h.site]}</small></p>`;
+ if(ADVENTURE.includes(h.site)&&!h.conquered){
+  if(h.ruin&&!h.ruin.mon)o+=`<p>제단: ${altarNeed().map(mana).join('')} 마나를 바치면 명성 ${h.ruin.fame}</p>`+btn('마나 바치기','useAltar()',canAltar(),'main');
+  else o+=btn('탐사하기 (전투)','enterRuin();if(S.combat)render()',canEnter(),'main');
+ }
+ if(type){
+  const m=REPMOD[S.rep+7];
+  o+=`<p>사용 가능한 영향력 <b>${effInf()}</b> (평판 보정 포함)${m===null?' — 평판이 너무 낮아 교류 불가':''}<br><small>손패의 영향력 카드를 먼저 사용하세요. 교류는 이번 턴의 행동입니다.</small></p>`;
+  if(healPrice())o+=btn(`상처 치료 구매 (영향력 ${healPrice()})`,'buyHeal()',canInteract()&&effInf()>=healPrice()&&S.hand.includes('wound'));
+  o+=`<h3>고용 (지휘 칸 ${S.units.length}/${slots()})</h3>`;
+  S.unitOffer.forEach((id,i)=>{const u=UNITS[id];o+=`<div class="offer">${unitText(id)}${btn(u.sites.includes(type)?`고용 (영향력 ${u.cost})`:'이곳에서 고용 불가',`recruit(${i})`,canInteract()&&u.sites.includes(type)&&effInf()>=u.cost&&S.units.length<slots())}</div>`;});
+  if(type==='monastery')o+='<h3>고급 행동 배우기</h3>'+S.advOffer.map((id,i)=>`<div class="offer">${cardText(id)}${btn('배우기 (영향력 6)',`learnAdv(${i})`,canInteract()&&effInf()>=6)}</div>`).join('');
+  if(type==='tower')o+='<h3>주문 배우기</h3>'+S.spellOffer.map((id,i)=>`<div class="offer">${cardText(id)}${btn(`배우기 (영향력 7 + ${COL[CARDS[id].color]} 마나)`,`learnSpell(${i})`,canInteract()&&effInf()>=7&&manaSources(CARDS[id].color).length>0)}</div>`).join('');
+ }
+ const name=h.site==='city'?CITY[h.color].n:h.site?SITE[h.site].n:TER[h.t].n;
+ return `<section><h2>${h.site?SITE[h.site].i:'🧭'} 현재 위치: ${name}</h2>${o||'<small>이곳에서 할 수 있는 특별한 행동이 없습니다. 인접한 적은 지도에서 탭해 도전하세요.</small>'}</section>`;
+}
+const PLACE={village:'마을',keep:'성채',tower:'마법탑',monastery:'수도원',city:'도시'};
+const RES={phys:'물리',fire:'화염',ice:'냉기'};
+function unitText(id){const u=UNITS[id];return `<b>${u.name}</b> ${u.elite?'⭐정예 ':''}Lv${u.lv} · 방어력 ${u.armor}${u.res.length?' · '+u.res.map(r=>RES[r]).join('/')+' 저항':''}<br><small>${u.ab.map(a=>effText(a)+(a.need?mana(a.need):'')).join(' | ')}<br>고용: ${u.sites.map(x=>PLACE[x]).join(', ')}</small><br>`;}
+function cardText(id){const c=CARDS[id];return `<b>${c.name}</b> ${c.color?mana(c.color):''}<br><small>기본: ${c.basic.map(effText).join(' / ')||'—'}<br>강화: ${c.strong.map(effText).join(' / ')||'—'}</small><br>`;}
+function brief(list){
+ if(list[0]&&list[0].sp){const m={cpay:'마나→수정',cany:'원하는 수정',xdie:'주사위 +1',mdraw:'토큰 2개',boost:'다음 카드 강화+2',tok:'청/백/적 토큰',discard:'버리고 행동 '+(list[0].move||'')};return m[list[0].sp];}
+ return list.map(effText).join('<br>');
+}
+function modal(){
+ if(info==='menu')return `<h2>메뉴</h2><p>새 게임을 시작하면 현재 진행 상황은 사라집니다.</p>`+Object.keys(SCEN).map(k=>`<div class="offer"><b>${SCEN[k].name}</b> · ${SCEN[k].rounds}라운드<br><small>${SCEN[k].goal}</small><br>${btn('새로 시작',`start('${k}')`,true,'main')}</div>`).join('')+btn('📖 게임 방법','showHelp()')+btn('계속하기','closeInfo()');
+ if(S.over)return `<h2>${S.over==='win'?(S.scen==='recon'?'🏆 정찰 성공!':'🏆 정복 성공!'):'⌛ 원정 실패'}</h2><p>최종 점수 <b>${score()}</b><br>명성 ${S.fame} · 레벨 ${S.level} · ${S.round}라운드</p>`+btn('새 게임','menu()',true,'main');
+ if(S.pending.length){const k=S.pending[0];
+  if(k==='discard')return '<h2>버릴 카드 선택</h2>'+S.hand.map((id,i)=>id==='wound'?'':btn(CARDS[id].name,`chooseDiscard(${i})`)).join('');
+  return `<h2>${TYPE[k]} 색 선택</h2>`+BASIC.map(c=>btn(mana(c)+COL[c],`choosePending('${c}')`)).join('');}
+ if(S.rewards.length&&!S.combat){
+  const k=S.rewards[0],skip=btn('받지 않기','takeReward(-1)',true,'ghost');
+  if(k==='unit')return '<h2>보상: 유닛 합류</h2>'+(S.units.length>=slots()?'<p>지휘 칸이 가득 찼습니다.</p>':S.unitOffer.map((id,i)=>`<div class="offer">${unitText(id)}${btn('선택',`takeReward(${i})`)}</div>`).join(''))+skip;
+  const list=k==='spell'?S.spellOffer:S.advOffer;
+  return `<h2>보상: ${k==='spell'?'주문':'고급 행동'} 1장</h2>`+list.map((id,i)=>`<div class="offer">${cardText(id)}${btn('선택',`takeReward(${i})`)}</div>`).join('')+skip;
+ }
+ if(S.levelRewards&&!S.combat){
+  const free=Object.keys(SKILLS).filter(k=>!S.skills.some(s=>s.id===k));
+  if(!sel||sel.type!=='skill')return '<h2>레벨 업: 기술 선택</h2>'+free.map(k=>`<div class="offer"><b>${SKILLS[k].name}</b> (${SKILLS[k].per==='turn'?'턴':'라운드'}당 1회)<br><small>${SKILLS[k].ab.map(effText).join(' / ')}</small><br>${btn('선택',`sel={type:'skill',i:'${k}'};render()`)}</div>`).join('');
+  return '<h2>레벨 업: 고급 행동 선택</h2>'+S.advOffer.map(id=>`<div class="offer">${cardText(id)}${btn('선택',`takeLevel('${sel.i}','${id}')`)}</div>`).join('');
+ }
+ if(S.choosing){const p=isDay()?'d':'n';return `<h2>${isDay()?'☀️ 낮':'🌙 밤'} ${S.round}라운드 — 전술 선택</h2><p><small>손패: ${S.hand.map(id=>CARDS[id].name).join(', ')}</small></p>`+[1,2,3,4,5,6].map(n=>`<button class="wide" onclick="chooseTactic('${p+n}')"><b>${n}. ${TACTICS[p+n][0]}</b><br><small>${TACTICS[p+n][1]}</small></button>`).join('')+'<p>'+btn('☰ 메뉴','menu()',true,'ghost')+'</p>';}
+ if(sel&&sel.type==='steal')return '<h2>마나 강탈: 기본색 선택</h2>'+S.dice.map((c,i)=>BASIC.includes(c)?btn(mana(c)+COL[c],`stealDie(${i})`):'').join('');
+ if(sel&&sel.type==='search')return '<h2>준비: 가져올 카드</h2>'+[...new Set(S.deck)].map(id=>`<button class="wide" onclick="searchDeck('${id}')">${cardText(id)}</button>`).join('')+btn('건너뛰기','sel=null;render()');
+ if(sel&&sel.type==='reroll')return '<h2>다시 굴릴 주사위 (최대 2개)</h2>'+S.dice.map((c,i)=>btn(mana(c)+COL[c]+(sel.list.includes(i)?' ✔':''),`sel.list.includes(${i})?sel.list.splice(sel.list.indexOf(${i}),1):sel.list.length<2&&sel.list.push(${i});render()`)).join('')+'<p>'+btn('굴리기','rerollDice()',sel.list.length>0,'main')+btn('취소','sel=null;render()')+'</p>';
+ return '';
+}
+function handHint(){
+ if(S.over||S.combat)return '';
+ if(S.lastTurn)return '⏳ 이번이 라운드의 마지막 턴입니다.';
+ if(S.reconLeft)return '🏯 도시 발견! 정찰 종료까지 '+S.reconLeft+'턴';
+ if(canEndRound())return '덱이 비었습니다. 라운드를 끝낼 수 있습니다.';
+ return '';
+}
+function render(){
+ opts=[];
+ const day=isDay(),next=FAME[S.level],sc=SCEN[S.scen];
+ document.body.classList.toggle('night',!day);
+ $('stats').innerHTML=`<span><b>${day?'☀️':'🌙'}${S.round}/${sc.rounds}</b></span><span>명성 <b>${S.fame}</b><small>/${next===undefined?'-':next}</small></span><span>Lv <b>${S.level}</b></span><span>🛡<b>${armor()}</b></span><span>✋<b>${handLimit()}</b></span><span>평판 <b>${S.rep>0?'+':''}${S.rep}</b></span><span>덱 <b>${S.deck.length}</b></span><span title="가상 상대의 남은 카드">⏳<b>${S.dummy.deck.length}</b></span>`;
+ $('mana').innerHTML=`<span>원천 ${S.dice.map((c,i)=>`<span class="die ${S.used.includes(i)?'used':''}">${mana(c)}${COL[c]}</span>`).join('')}</span><span>수정 ${BASIC.map(c=>mana(c)+S.crystals[c]).join(' ')}</span>${S.tokens.length?'<span>토큰 '+S.tokens.map(mana).join('')+'</span>':''}${S.tstate.stolen?'<span>강탈 '+mana(S.tstate.stolen)+'</span>':''}${S.boost?'<span class="chip">집중 +2</span>':''}`;
+ const pool=Object.keys(S.pool).filter(k=>S.pool[k]>0).map(k=>`<span class="chip">${TYPE[k]} ${S.pool[k]}</span>`).join('');
+ const hint=handHint();
+ $('pool').innerHTML=(pool||`<small>${hint||'카드를 쓰면 점수가 여기에 쌓입니다'}</small>`)+(pool&&hint?` <small>${hint}</small>`:'')+(S.pool.heal>0&&!S.combat&&S.hand.includes('wound')?btn('상처 치료','healWound()'):'')+tacticActions().map(a=>btn(a[0],a[1].replace(/"/g,'&quot;'),true,'ghost')).join('');
+ document.body.dataset.tab=tab;
+ ['map','act','team','log'].forEach(t=>$('t-'+t).classList.toggle('on',tab===t));
+ $('t-act').innerHTML=S.combat?'⚔️ 전투!':'⚔️ 행동';
+ $('side').innerHTML=combatPanel()+sitePanel();
+ $('log').innerHTML=S.log.map(l=>`<li>${l}</li>`).join('');
+ const resting=sel&&sel.type==='rest',multi=sel&&sel.type==='multi';
+ $('hand').innerHTML=S.hand.map((id,i)=>{const c=CARDS[id],on=sel&&(sel.type==='card'&&sel.i===i||multi&&sel.list.includes(i));return `<button class="card c${c.color||'x'} ${on?'sel':''}" onclick="clickCard(${i})"><strong>${c.name}</strong>${id==='wound'?'<em>사용 불가</em>':`<em>${brief(c.basic)}</em><em class="st">${brief(c.strong)}</em>`}</button>`;}).join('')||'<small>손패가 없습니다.</small>';
+ let detail='';
+ if(resting)detail='<b>휴식:</b> 버릴 카드(상처 제외) 1장을 탭하세요. 상처도 함께 버립니다. '+btn('취소','sel=null;render()');
+ else if(multi)detail=`<b>교체할 카드를 최대 ${sel.max}장 탭하세요 (${sel.list.length}장)</b> `+btn('확정','multiConfirm()',true,'main')+btn('건너뛰기','sel=null;render()');
+ else if(sel&&sel.type==='card'&&S.hand[sel.i])detail=`<button class="x" onclick="sel=null;render()">✕</button><b>${CARDS[S.hand[sel.i]].name}</b>`+cardOptions(sel.i);
+ $('detail').innerHTML=detail;
+ let own='';
+ S.units.forEach((u,i)=>{const d=UNITS[u.id];own+=`<div class="offer"><b>${d.name}</b> Lv${d.lv} 🛡${d.armor} ${u.wound?'🩸부상':u.spent?'(사용함)':''}<br>${!u.spent&&!u.wound&&S.combat?.phase!=='damage'&&!S.combat?.dark?abilityRow(d.ab,`useUnit(${i}`):''}${u.wound&&!S.combat?btn('치료 (치유 '+d.lv+')',`healUnit(${i})`,S.pool.heal>=d.lv):''}${!S.combat?btn('해산',`disband(${i})`,true,'ghost'):''}</div>`;});
+ S.skills.forEach((s,i)=>{const d=SKILLS[s.id];own+=`<div class="offer"><b>✨${d.name}</b> ${s.used?'(사용함)':''}<br>${s.used?'':abilityRow(d.ab,`useSkill(${i}`)}</div>`;});
+ const t=S.tactic&&TACTICS[S.tactic];
+ $('own').innerHTML=`<section><h2>이번 라운드 전술</h2>${t?`<b>${t[0]}</b><br><small>${t[1]}</small>`:'<small>선택 전</small>'}</section><section><h2>유닛과 기술 <small>지휘 칸 ${S.units.length}/${slots()}</small></h2>${own||'<small>아직 없습니다. 마을 등에서 유닛을 고용하고, 레벨 2에서 기술을 얻습니다.</small>'}</section><section><small>${sc.name} — ${sc.goal}</small></section>`;
+ $('actions').innerHTML=btn('↩ 취소','undo()',hist.length>0)+btn('😴 휴식','rest()',!blocked()&&fresh()&&S.hand.length>0)+btn('🔚 라운드 끝','endRound()',canEndRound())+btn('턴 종료 ▶','endTurn()',!blocked()&&S.didSomething,'main');
+ const m=modal();$('modal').hidden=!m;$('modalBody').innerHTML=m+(m&&!info&&!S.over&&!S.choosing&&hist.length?'<p>'+btn('↩ 되돌리기','undo()',true,'ghost')+'</p>':'');
+ drawMap();
+ save();
+}
+const loaded=load();if(!loaded){newGame('recon');info='menu';}
+initGestures();render();center();applyView();
+window.addEventListener('resize',()=>{applyView();});
+
+</script></body></html>
